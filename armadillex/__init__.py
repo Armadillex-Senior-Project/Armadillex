@@ -26,8 +26,12 @@ def create_app(test_config=None):
     def hello():
         return 'Hello, World!'
 
-    #Import all from db.py and initialize using the app
+    # import all from db.py and initialize using the app
     from . import db
     db.init_app(app)
+
+    # import all from auth.py and register the blueprint auth
+    from . import auth
+    app.register_blueprint(auth.bp)
 
     return app
