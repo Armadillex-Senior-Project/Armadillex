@@ -21,11 +21,6 @@ def create_app(test_config=None):
     # ensure the instance folder exists
     os.makedirs(app.instance_path, exist_ok=True)
 
-    # a simple page that says hello
-    @app.route('/hello')
-    def hello():
-        return 'Hello, World!'
-
     # import all from db.py and initialize using the app
     from . import db
     db.init_app(app)
@@ -33,5 +28,13 @@ def create_app(test_config=None):
     # import all from auth.py and register the blueprint auth
     from . import auth
     app.register_blueprint(auth.bp)
+
+    # import all from landing.py and register the blueprint for the landing page
+    from . import landing
+    app.register_blueprint(landing.bp)
+
+    # import all from dashboard.py and register the blueprint for the dashboard page
+    from . import dashboard
+    app.register_blueprint(dashboard.bp)
 
     return app

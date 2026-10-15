@@ -78,7 +78,7 @@ def login():
 		if error is None:
 			session.clear()
 			session['user_id'] = user['id']
-			return redirect(url_for('index'))
+			return redirect(url_for('dashboard.home'))
 
 		flash(error)
 
@@ -102,7 +102,7 @@ def load_logged_in_user():
 @bp.route('/logout')
 def logout():
     session.clear()
-    return redirect(url_for('index'))
+    return redirect(url_for('landing.index'))
 
 # Verifies the user is logged in. A wrapper to wrap the original view
 # Checks the user is loaded in, then calls the original function and continues normally
