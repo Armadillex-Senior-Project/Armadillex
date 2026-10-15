@@ -7,21 +7,21 @@
 ### 1. Create a folder and navigate to it, open command prompt in it
 
 ### 2. Clone the repo
-- git clone https://github.com/Armadillex-Senior-Project/Armadillex
+- ```git clone https://github.com/Armadillex-Senior-Project/Armadillex```
 
 ### 3. Flask
 - Create virtual environment
- - $ py -3 -m venv .venv
+    - ```py -3 -m venv .venv```
 - Activate the environment
- - $ .venv\Scripts\activate
+    - ```.venv\Scripts\activate```
 - Install Flask
- - $ pip install Flask
+    - ```pip install Flask```
 
 ### 4. Database
 - Initialize database
- - $ flask --app armadillex init-db
+    - ```flask --app armadillex init-db```
 
 ## Running the App
 ### 1. Start Flask and run it locally
-- $ flask --app armadillex run --debug
+- ```flask --app armadillex run --debug```
 - Open http://127.0.0.1:5000/
