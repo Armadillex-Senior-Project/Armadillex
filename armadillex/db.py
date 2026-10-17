@@ -4,6 +4,8 @@ from datetime import datetime
 import click
 #g is a special object in flask
 from flask import current_app, g
+import os, time, requests
+from werkzeug.utils import secure_filename
 
 #Get the database connection, open it
 def get_db():
@@ -31,7 +33,7 @@ def close_db(e=None):
 def init_db():
     db = get_db()
 
-	#open a file relative to armadillex package. authschema is the instructions for the database tables
+	# open a file relative to armadillex package. authschema is the instructions for the database tables
     with current_app.open_resource('authschema.sql') as f:
         db.executescript(f.read().decode('utf8'))
 
@@ -52,3 +54,18 @@ sqlite3.register_converter(
 def init_app(app):
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)
+
+    #Create the uploads folder inside the instance folder if it does not exist
+    app.config['UPLOAD_FOLDER'] = os.path.join(app.instance_path, UPLOAD_FOLDER)
+    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+#  --------UPLOAD BUTTON SECTION -CHLOE-------- #
+# note: C:\Users\chloe\logstash-9.5.4\bin\logstash.bat -f C:\Users\chloe\logstash-9.5.4\config\armadillex.conf
+# to run logstash, but we need to install logstash first to get logstash url
+
+UPLOAD_FOLDER = "uploads"
+extensions = {"log", "txt", "json", "csv"}
+max_file_size = 2* pow(1024,3)   # max size is 2GB, code for 2GB size.
+logstash_url = "http://localhost:8080"
+logstash_timeout = 60            # seconds
+max_retries = 3                  # variable retries +1
