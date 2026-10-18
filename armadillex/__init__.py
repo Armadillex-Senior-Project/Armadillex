@@ -37,4 +37,8 @@ def create_app(test_config=None):
     from . import dashboard
     app.register_blueprint(dashboard.bp)
 
+    # import all from about.py and register the blueprint for the about page
+    from . import about
+    app.register_blueprint(about.bp)
+
     return app
