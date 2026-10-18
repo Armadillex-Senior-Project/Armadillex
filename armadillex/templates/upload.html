@@ -1,0 +1,56 @@
+{% extends 'base.html' %} {% block title %}Upload Logs{% endblock %} {% block
+header %}
+{% endblock %} {% block content %}
+<div class="dashboard-wrap">
+  <div class="hero">
+    <span class="badge">Armadillex</span>
+    <h1>Upload Logs</h1>
+    <p>Choose a log file to send to Logstash for analysis</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-icon">📄</div>
+    <form
+      id="upload-form"
+      class="upload-form"
+      method="post"
+      action="{{ url_for('dashboard.upload') }}"
+      enctype="multipart/form-data"
+      data-max-bytes="{{ max_bytes }}"
+      data-max-size="{{ max_size }}"
+    >
+      <input type="file" name="logfile" required />
+      <input type="submit" value="Upload File" class="btn btn-primary" />
+    </form>
+    <div id="upload-progress" class="upload-progress" hidden>
+      <div class="progress-track">
+        <div
+          id="progress-bar"
+          class="progress-bar"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        ></div>
+      </div>
+      <div class="progress-info">
+        <span id="progress-percent">0%</span>
+        <span id="progress-time"></span>
+      </div>
+    </div>
+    <div id="upload-message" class="upload-message" role="status" aria-live="polite"></div>
+    <div class="hint">
+      Accepted: {% for ext in extensions %}.{{ ext }}{{ ', ' if not loop.last }}{% endfor %}
+      · max {{ max_size }}
+    </div>
+    <div class="panel-actions">
+      <a href="{{ url_for('dashboard.home') }}" class="btn btn-secondary">Back to Dashboard</a>
+    </div>
+  </div>
+
+  <div class="footer">
+    Armadillex · Log Analysis &amp; Anomaly Detection System
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/upload.js') }}"></script>
+{% endblock %}

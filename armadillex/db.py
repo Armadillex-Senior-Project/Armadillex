@@ -59,13 +59,16 @@ def init_app(app):
     app.config['UPLOAD_FOLDER'] = os.path.join(app.instance_path, UPLOAD_FOLDER)
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
+    #Reject uploads bigger than the max file size
+    app.config['MAX_CONTENT_LENGTH'] = max_file_size
+
 #  --------UPLOAD BUTTON SECTION -CHLOE-------- #
 # note: C:\Users\chloe\logstash-9.5.4\bin\logstash.bat -f C:\Users\chloe\logstash-9.5.4\config\armadillex.conf
 # to run logstash, but we need to install logstash first to get logstash url
 
 UPLOAD_FOLDER = "uploads"
-extensions = {"log", "txt", "json", "csv"}
-max_file_size = 2* pow(1024,3)   # max size is 2GB, code for 2GB size.
-logstash_url = "http://localhost:8080"
+extensions = {"txt", "csv"}
+max_file_size = 2* pow(1024,4)   # max size is 2TB, code for 2TB size.
+logstash_url = "http://127.0.0.1:8080"   # not localhost: Windows tries IPv6 (::1) first, which adds ~2s to every request
 logstash_timeout = 60            # seconds
 max_retries = 3                  # variable retries +1

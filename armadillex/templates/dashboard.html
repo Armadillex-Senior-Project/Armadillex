@@ -1,10 +1,41 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %} {% block title %}Dashboard{% endblock %} {% block
+header %}
+{% endblock %} {% block content %}
+<div class="dashboard-wrap">
+  <div class="hero">
+    <span class="badge">Armadillex</span>
+    <h1>Security Dashboard</h1>
+    <p>Log analysis &amp; anomaly detection at a glance</p>
+  </div>
 
-{% block title %}Dashboard{% endblock %}
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">Logs Processed</div>
+      <div class="stat-value">0</div>
+      <div class="stat-sub">awaiting upload</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Anomalies Detected</div>
+      <div class="stat-value">0</div>
+      <div class="stat-sub">no threats yet</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">System Status</div>
+      <div class="stat-value">Online</div>
+      <div class="stat-sub">all services healthy</div>
+    </div>
+  </div>
 
-{% block header %}
-{% endblock %}
+  <div class="panel">
+    <div class="panel-icon">🛡️</div>
+    <p>Welcome to the Armadillex dashboard, {{ g.user['username'] }}.</p>
+    <div class="panel-actions">
+      <a href="{{ url_for('dashboard.upload') }}" class="btn btn-primary">Upload</a>
+    </div>
+  </div>
 
-{% block content %}
-    <p>Welcome to the Armadillex dashboard. Log upload and analysis functions come later</p>
+  <div class="footer">
+    Armadillex · Log Analysis &amp; Anomaly Detection System
+  </div>
+</div>
 {% endblock %}
