@@ -19,6 +19,7 @@ def register():
 	if request.method == 'POST':
 		username = request.form['username']
 		password = request.form['password']
+		confirm_password = request.form['confirm_password']
 		db = get_db()
 		error = None
 
@@ -27,6 +28,8 @@ def register():
 			error = 'Username is required.'
 		elif not password:
 			error = 'Password is required.'
+		elif password != confirm_password:
+			error = 'Passwords do not match.'
 
 		# take a SQL query with ? as placeholders and a tuple to replace the placeholders
 		# escapes the values to avoid SQL injection attacks
