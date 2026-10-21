@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}About{% endblock %}
+{% block content %}
+<h1>About</h1>
+<p>"We've got your back!"</p>
+<p>Our team identity is centered around our mascot, the armadillo. This mascot represents teamwork, 
+    resilience, and vigilance against cyber threats, reflecting the values of our team. The 
+    project name we decided on is Armadillex. While an armadillo has a sturdy shell and keen 
+    senses, our motto, “We've got your back!” represents our commitment to always have your back 
+    in monitoring network activity and helping identify malicious or suspicious threats.</p>
+<h2>Project Vision</h2>
+<p>Our project vision is the quote, “Armadillex: Detection you can trust.”</p>
+<h2>Mission / Purpose</h2>
+<p>As students studying Computer Science (CS) and Computer Information Systems (CIS), this project 
+    provides a great hands-on opportunity to apply the knowledge we have gained throughout our 
+    undergraduate studies. We are here to help each other learn about network monitoring, log 
+    analysis, and machine learning techniques to build a threat detection dashboard and use this 
+    knowledge to grow as computing professionals. As it is our first time participating in such a 
+    large project and building a threat detection dashboard, we want to learn how security logs can 
+    be collected, analyzed, visualized, and how machine learning can help detect potential threats. 
+    This will allow us to better understand the different types of threats and how they can be 
+    detected.</p>
+<h2>Project Goals</h2>
+<p>The ultimate objective of this project is to develop an informative cybersecurity threat detection 
+    dashboard that collects and analyzes security logs, detects anomalies, visualizes threats, 
+    generates security alerts, and provides reports and analytics. Important outcomes for us to have 
+    are reliable and accurate threat detection with an informative dashboard that provides executive-
+    level visibility and analyst-level operational detail. We aim to have the dashboard completed 
+    within 12 weeks.</p>
+<p>With the number of logs we need to accept, parse, analyze, and store, we will use Logstash and 
+    Elasticsearch to perform these actions. We can measure our system by how many logs we can accept 
+    at one time, the accuracy of their parsing, and the time required to retrieve logs for analysis.</p>
+<p>Furthermore, we want to be able to detect malicious or suspicious activity and anomalies. To do 
+    this, we are using Flask and Scikit-learn to retrieve logs from Elasticsearch and apply machine 
+    learning techniques to analyze and classify threats. We aim to measure the accuracy of the model 
+    in the detection of what is an anomaly or threat based on preset data, aiming for high target 
+    accuracy such as 85%.</p>
+<p>Lastly, using Kibana, we will build a dashboard to display the threats and anomalies in a 
+    categorized form with security alerts, reports, and analytics generated. Since users may not 
+    always be available to monitor activity, the dashboard allows them to take the time to review 
+    the events. The dashboard will be measured by its ability to include distinct panels such as 
+    threat categories, alerts, and volume of logs in a clear and organized manner. We want the user 
+    to see categories and security alerts such as a potentially unused open port, unusual packets, 
+    or suspicious network activity from a specific address.</p>
+<h2>Team Members</h2>
+<p>Our team consists of dedicated members who are committed to the success of this project. Each 
+    member brings unique skills and expertise to the table, contributing to the development and 
+    implementation of the cybersecurity threat detection dashboard.</p>
+<ul>
+    <li>Michael Meyers: Computer Science</li>
+    <li>Chloe Nguyen: Computer Information Systems</li>
+    <li>Estevan Villegas: Computer Science (Cybersecurity)</li>
+</ul>
+{% endblock %}

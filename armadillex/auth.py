@@ -24,6 +24,7 @@ def register():
 	if request.method == 'POST':
 		username = request.form['username']
 		password = request.form['password']
+		confirm_password = request.form['confirm_password']
 		db = get_db()
 		error = None
 
@@ -32,6 +33,8 @@ def register():
 			error = 'Username is required.'
 		elif not password:
 			error = 'Password is required.'
+		elif password != confirm_password:
+			error = 'Passwords do not match.'
 
 		# take a SQL query with ? as placeholders and a tuple to replace the placeholders
 		# escapes the values to avoid SQL injection attacks
@@ -73,13 +76,13 @@ def login():
 		else:
 			user = db.execute(
 				'SELECT * FROM user WHERE username = ?', (username,)
-			).fetchone()           
+			).fetchone() 
 
 			# verify the user exists and password hash is matching
 			if user is None:
-				error = 'Incorrect username.'
+				error = 'Incorrect username or password.'
 			elif not check_password_hash(user['password'], password):
-				error = 'Incorrect password.'
+				error = 'Incorrect username or password.'
 
 		# clear the session, then take the id of the user found and put it into the session under user_id
 		# the data is stored in a cookie that is sent to the browser, and browser sends itb ack on requests

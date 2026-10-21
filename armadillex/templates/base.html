@@ -9,11 +9,15 @@
   <ul>
     {% if g.user %}
     <li><span>{{ g.user['username'] }}</span></li>
-    <li><a href="{{ url_for('auth.logout') }}">Log Out</a> {% else %}</li>
-
-    <li><a href="{{ url_for('landing.index') }}">Landing Page</a> --></li>
+    <li><a href="{{ url_for('dashboard.home') }}">Dashboard</a></li>
+    <li><a href="{{ url_for('about.index') }}">About</a></li>
+    <li><a href="{{ url_for('auth.logout') }}">Log Out</a></li>
+    {% else %}
+    <li><a href="{{ url_for('landing.index') }}">Landing Page</a></li>
     <li><a href="{{ url_for('auth.register') }}">Register</a></li>
-    <li><a href="{{ url_for('auth.login') }}">Log In</a> {% endif %}</li>
+    <li><a href="{{ url_for('about.index') }}">About</a></li>
+    <li><a href="{{ url_for('auth.login') }}">Log In</a></li>
+    {% endif %}
   </ul>
 </nav>
 <section class="content">
