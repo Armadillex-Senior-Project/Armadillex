@@ -1,0 +1,40 @@
+{% extends 'base.html' %} {% block title %}Analysis{% endblock %} {% block
+header %} {% endblock %} {% block content %}
+<!-- Results page shown after Analyze (dashboard.analysis in dashboard.py).
+     filenames: the files just analyzed, EX: "a.txt and b.txt". counts: this user's totals from the upload table
+     Logs Processed & Analyzed is on the main dashboard (dashboard.html) -->
+
+<div class="dashboard-wrap">
+  <div class="hero">
+    <span class="badge">Armadillex</span>
+    <h1>Log Analysis</h1>
+    <!-- "was" for one file, "were" for several -->
+    <p>
+      {{ filenames }} {{ 'was' if file_count == 1 else 'were' }} processed and
+      analyzed by Logstash
+    </p>
+  </div>
+
+  <!--  every file this user uploaded, and how many of them went through Logstash -->
+  <div class="panel">
+    <div class="summary">
+      <div>
+        <div class="stat-label">Logs Uploaded</div>
+        <div class="stat-value">{{ counts['uploaded'] }}</div>
+      </div>
+    </div>
+    <div class="panel-actions">
+      <a href="{{ url_for('dashboard.upload') }}" class="btn btn-primary"
+        >Upload Another</a
+      >
+      <a href="{{ url_for('dashboard.home') }}" class="btn btn-secondary"
+        >Back to Dashboard</a
+      >
+    </div>
+  </div>
+
+  <div class="footer">
+    Armadillex · Log Analysis &amp; Anomaly Detection System
+  </div>
+</div>
+{% endblock %}

@@ -8,21 +8,17 @@ header %}
     <p>Log analysis &amp; anomaly detection at a glance</p>
   </div>
 
-  <div class="stats">
-    <div class="stat-card">
-      <div class="stat-label">Logs Processed</div>
-      <div class="stat-value">0</div>
-      <div class="stat-sub">awaiting upload</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Anomalies Detected</div>
-      <div class="stat-value">0</div>
-      <div class="stat-sub">no threats yet</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">System Status</div>
-      <div class="stat-value">Online</div>
-      <div class="stat-sub">all services healthy</div>
+  <!-- this user's log counts, from upload_counts() in dashboard.py. Analyzed only counts files that went through Logstash -->
+  <div class="panel counts-panel">
+    <div class="summary">
+      <div>
+        <div class="stat-label">Logs Uploaded</div>
+        <div class="stat-value">{{ counts['uploaded'] }}</div>
+      </div>
+      <div>
+        <div class="stat-label">Logs Processed &amp; Analyzed</div>
+        <div class="stat-value">{{ counts['analyzed'] }}</div>
+      </div>
     </div>
   </div>
 
