@@ -1,0 +1,7 @@
+/* Landing page auth buttons */
+.auth-actions {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  margin: 1rem 0 3rem;
+}

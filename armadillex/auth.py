@@ -4,6 +4,7 @@ from flask import (
 	Blueprint, flash, g, redirect, render_template, request, session, url_for
 )
 from werkzeug.security import check_password_hash, generate_password_hash
+import os, time
 
 from armadillex.db import get_db
 
@@ -14,6 +15,10 @@ bp = Blueprint('auth', __name__, url_prefix='/auth')
 #EX: flask receives request to /auth/register, calls register view and uses return value as reponse
 @bp.route('/register', methods=('GET', 'POST'))
 def register():
+	# already logged in users go straight to their dashboard
+	if g.user:
+		return redirect(url_for('dashboard.home'))
+
 	# user submitted info is post
 	# request.form is a dict mapping form keys and values
 	if request.method == 'POST':
@@ -53,6 +58,10 @@ def register():
 #Route for login, get and post methods. Fetch one result from the database, make sure the user password hash matches
 @bp.route('/login', methods=('GET', 'POST'))
 def login():
+	# already logged in users go straight to their dashboard
+	if g.user:
+		return redirect(url_for('dashboard.home'))
+
 	if request.method == 'POST':
 		username = request.form['username']
 		password = request.form['password']
