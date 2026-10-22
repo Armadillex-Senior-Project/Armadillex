@@ -8,16 +8,20 @@
 #   4. read_results()  reads that results file back so dashboard.py can save the events into the database
 #   5. clean_results() deletes old results files so the folder does not fill up
 #
-# Logstash's http input listens on logstash_url (127.0.0.1:8080). The settings used here live at the bottom of db.py
+# Logstash's http input listens on logstash_url (127.0.0.1:8080)
 
 import csv, json, os, socket, time
 from urllib.parse import urlparse
 
 import requests
 
-from armadillex.db import (
-	logstash_url, logstash_timeout, logstash_status_timeout, logstash_api_port, max_retries, results_timeout
-)
+RESULTS_FOLDER = "analyzed"      # instance/analyzed: where Logstash writes the analyzed events for the app to read back
+logstash_url = "http://127.0.0.1:8080"   # not localhost: Windows tries IPv6 (::1) first, which adds ~2s to every request
+logstash_timeout = 60            # seconds
+logstash_status_timeout = 2      # seconds to wait when checking if Logstash is up (is_ready)
+logstash_api_port = 9600         # Logstash's own monitoring port: open whenever Logstash runs, whichever pipeline it runs
+max_retries = 3                  # variable retries +1
+results_timeout = 30             # seconds to wait for Logstash to write more analyzed events before giving up
 
 # How many lines are sent to Logstash in one request
 # sending lines in groups is much faster than one request per line, and keeps each request small
@@ -29,9 +33,13 @@ batch_size = 500
 class LogstashError(Exception):
 	pass
 
+def init_app(app):
+	#Create the folder Logstash writes analyzed events into (the output in logstash/armadillex.conf points here)
+	app.config['RESULTS_FOLDER'] = os.path.join(app.instance_path, RESULTS_FOLDER)
+	os.makedirs(app.config['RESULTS_FOLDER'], exist_ok=True)
 
 # Checks if the Logstash http input is accepting connections
-# opens and closes a connection without sending a request, because
+# opens and closes a connection without sending a request
 # Returns True if Logstash is up, False if nothing is listening (Logstash is not started yet or still starting)
 def is_ready():
 	url = urlparse(logstash_url)

@@ -17,7 +17,8 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 from armadillex.auth import login_required
-from armadillex.db import extensions, get_db, max_file_size
+from armadillex.db import get_db
+from armadillex.upload import extensions, max_file_size
 from armadillex.logstash import (
 	LogstashError, clean_results, forward_file, is_ready, is_running, read_results
 )

@@ -21,6 +21,8 @@
 - Initialize database
     - ```flask --app armadillex init-db```
 
+### 5. Logstash
+- Install Logstash
 ## Running the App
 ### 1. Start Flask and run it locally
 - ```flask --app armadillex run --debug```

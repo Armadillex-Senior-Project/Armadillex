@@ -41,4 +41,10 @@ def create_app(test_config=None):
     from . import about
     app.register_blueprint(about.bp)
 
+    from . import upload
+    upload.init_app(app)
+
+    from . import logstash
+    logstash.init_app(app)
+
     return app
