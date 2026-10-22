@@ -81,7 +81,7 @@ header %} {% endblock %} {% block content %}
       role="alert"
       hidden
     ></div>
-    <!-- the accepted types and max size come from extensions and max_file_size in db.py -->
+    <!-- the accepted types and max size come from extensions and max_file_size in upload.py -->
     <div class="hint">
       Pick one or more files · Accepted: {% for ext in extensions %}.{{ ext }}{{ ', ' if not loop.last
       }}{% endfor %} · max {{ max_size }} per file
@@ -91,10 +91,6 @@ header %} {% endblock %} {% block content %}
         >Back to Dashboard</a
       >
     </div>
-  </div>
-
-  <div class="footer">
-    Armadillex · Log Analysis &amp; Anomaly Detection System
   </div>
 </div>
 <script src="{{ url_for('static', filename='js/upload.js') }}"></script>

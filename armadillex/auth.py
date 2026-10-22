@@ -4,7 +4,6 @@ from flask import (
 	Blueprint, flash, g, redirect, render_template, request, session, url_for
 )
 from werkzeug.security import check_password_hash, generate_password_hash
-import os, time
 
 from armadillex.db import get_db
 
@@ -101,29 +100,29 @@ def login():
 # Loads the logged in user for additional requests
 @bp.before_app_request
 def load_logged_in_user():
-    user_id = session.get('user_id')
+	user_id = session.get('user_id')
 
-    if user_id is None:
-        g.user = None
-    else:
-        g.user = get_db().execute(
-            'SELECT * FROM user WHERE id = ?', (user_id,)
-        ).fetchone()
+	if user_id is None:
+		g.user = None
+	else:
+		g.user = get_db().execute(
+			'SELECT * FROM user WHERE id = ?', (user_id,)
+		).fetchone()
 
 # Logout for users, clears the session
 @bp.route('/logout')
 def logout():
-    session.clear()
-    return redirect(url_for('landing.index'))
+	session.clear()
+	return redirect(url_for('landing.index'))
 
 # Verifies the user is logged in. A wrapper to wrap the original view
 # Checks the user is loaded in, then calls the original function and continues normally
 def login_required(view):
-    @functools.wraps(view)
-    def wrapped_view(**kwargs):
-        if g.user is None:
-            return redirect(url_for('auth.login'))
+	@functools.wraps(view)
+	def wrapped_view(**kwargs):
+		if g.user is None:
+			return redirect(url_for('auth.login'))
 
-        return view(**kwargs)
+		return view(**kwargs)
 
-    return wrapped_view
+	return wrapped_view

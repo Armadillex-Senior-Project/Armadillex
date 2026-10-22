@@ -1,4 +1,5 @@
 <!doctype html>
+<meta charset="utf-8">
 <title>{% block title %}{% endblock %} - Armadillex</title>
 <link
   rel="stylesheet"
@@ -24,5 +25,9 @@
   <header>{% block header %}{% endblock %}</header>
   {% for message in get_flashed_messages() %}
   <div class="flash">{{ message }}</div>
-  {% endfor %} {% block content %}{% endblock %}
+  {% endfor %} {% block content %}
+  {% endblock %}
+  <div class="footer">
+    Armadillex · Log Analysis &amp; Anomaly Detection System
+  </div>
 </section>

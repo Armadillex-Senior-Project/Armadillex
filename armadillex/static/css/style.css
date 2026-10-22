@@ -1,3 +1,15 @@
+:root {
+  --royal: #4169e1;
+  --royal-light: #6b8cff;
+  --royal-dark: #2a4bb5;
+  --black: #0a0e1a;
+  --black-2: #111827;
+  --black-3: #1a2234;
+  --text: #e8ecf5;
+  --text-dim: #9aa7c7;
+  --border: #26324d;
+}
+
 h1,
 h2,
 h3,
@@ -5,7 +17,7 @@ h4,
 h5,
 h6 {
   font-family: serif;
-  color: #377ba8;
+  color: var(--royal-light);
   margin: 1rem 0;
 }
 
@@ -13,13 +25,8 @@ a {
   color: #377ba8;
 }
 
-hr {
-  border: none;
-  border-top: 1px solid lightgray;
-}
-
 nav {
-  background: lightgray;
+  background: var(--black-2);
   display: flex;
   align-items: center;
   padding: 0 0.5rem;
@@ -43,8 +50,7 @@ nav ul {
 }
 
 nav ul li a,
-nav ul li span,
-header .action {
+nav ul li span{
   display: block;
   padding: 0.5rem;
 }
@@ -59,7 +65,7 @@ nav ul li span {
 }
 
 .content > header {
-  border-bottom: 1px solid lightgray;
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: flex-end;
 }
@@ -93,35 +99,13 @@ nav ul li span {
   margin-bottom: 0.5em;
 }
 
-.content input,
-.content textarea {
+.content input{
   margin-bottom: 1em;
-}
-
-.content textarea {
-  min-height: 12em;
-  resize: vertical;
-}
-
-input.danger {
-  color: #cc2f2e;
 }
 
 input[type="submit"] {
   align-self: start;
   min-width: 10em;
-}
-
-:root {
-  --royal: #4169e1;
-  --royal-light: #6b8cff;
-  --royal-dark: #2a4bb5;
-  --black: #0a0e1a;
-  --black-2: #111827;
-  --black-3: #1a2234;
-  --text: #e8ecf5;
-  --text-dim: #9aa7c7;
-  --border: #26324d;
 }
 
 * {
@@ -188,60 +172,6 @@ body {
   font-size: 1.05rem;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 2.5rem;
-}
-
-.stat-card {
-  background: linear-gradient(160deg, var(--black-2), var(--black-3));
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 1.4rem;
-  position: relative;
-  overflow: hidden;
-  transition:
-    transform 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.stat-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--royal);
-}
-
-.stat-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
-  background: linear-gradient(180deg, var(--royal-light), var(--royal));
-}
-
-.stat-label {
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  margin-bottom: 0.5rem;
-}
-
-.stat-value {
-  font-size: 1.9rem;
-  font-weight: 700;
-  color: #fff;
-}
-
-.stat-sub {
-  font-size: 0.78rem;
-  color: var(--royal-light);
-  margin-top: 0.3rem;
-}
-
 .panel {
   background: linear-gradient(160deg, var(--black-2), var(--black-3));
   border: 1px solid var(--border);
@@ -292,6 +222,20 @@ body {
   letter-spacing: 0.05em;
 }
 
+.stat-label {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 0.5rem;
+}
+
+.stat-value {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: #fff;
+}
+
 /* Shared buttons (landing page, dashboard upload) */
 .btn {
   display: inline-block;
@@ -328,11 +272,13 @@ body {
   transform: translateY(-2px);
   background: rgba(65, 105, 225, 0.12);
 }
-
+/* Analyze button directly under Upload: file picker in the first column, both buttons in the second */
+/* EX:  [ Choose Files ]  [ Upload  ]
+                          [ Analyze ]  */
 /* Dashboard log upload */
 .content .upload-form {
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto auto;
   justify-content: center;
   align-items: center;
   gap: 1rem;
@@ -373,9 +319,35 @@ body {
   font-family: inherit;
   cursor: pointer;
 }
+/* the picker and Upload fill row 1; putting Analyze in column 2 moves it to row 2, under Upload */
+.upload-form .analyze-button {
+  grid-column: 2;
+}
+
+/* ".upload-form input[type=submit]" above sets cursor: pointer and is more specific than .btn:disabled,
+   so the greyed out and busy cursors are set again here for the upload page buttons */
+.upload-form input[type="submit"]:disabled {
+  cursor: not-allowed;
+}
+
+.upload-form input[type="submit"][aria-busy="true"] {
+  cursor: progress;
+}
 
 .panel-actions {
   margin-top: 1.5rem;
+}
+
+/* Landing page auth buttons */
+.auth-actions {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  margin: 1rem 0 3rem;
+}
+
+.auth-input {
+  width: 150px;
 }
 
 /* Upload progress bar and result messages */
@@ -447,41 +419,6 @@ body {
 /* upload.js sets aria-busy while a button's work is running, so the cursor shows it is busy instead of "not allowed" */
 .btn[aria-busy="true"] {
   cursor: progress;
-}
-
-/* Analyze button directly under Upload: file picker in the first column, both buttons in the second */
-/* EX:  [ Choose Files ]  [ Upload  ]
-                          [ Analyze ]  */
-.content .upload-form {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: center;
-}
-
-/* the picker and Upload fill row 1; putting Analyze in column 2 moves it to row 2, under Upload */
-.upload-form .analyze-button {
-  grid-column: 2;
-}
-
-/* ".upload-form input[type=submit]" above sets cursor: pointer and is more specific than .btn:disabled,
-   so the greyed out and busy cursors are set again here for the upload page buttons */
-.upload-form input[type="submit"]:disabled {
-  cursor: not-allowed;
-}
-
-.upload-form input[type="submit"][aria-busy="true"] {
-  cursor: progress;
-}
-
-/* phones: picker on top, then Upload, then Analyze */
-@media (max-width: 600px) {
-  .content .upload-form {
-    grid-template-columns: auto;
-  }
-
-  .upload-form .analyze-button {
-    grid-column: 1;
-  }
 }
 
 /* Analysis page: one section with the uploaded and analyzed log counts side by side */
