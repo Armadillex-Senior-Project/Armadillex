@@ -12,6 +12,3 @@ CREATE TABLE IF NOT EXISTS upload (
   analyzed TIMESTAMP,                                  -- empty (NULL) until Analyze finishes; "Logs Processed & Analyzed" counts the filled ones
   events INTEGER                                       -- how many lines Logstash analyzed
 );
-
--- makes looking up one upload's events (and sorting them by priority) fast, even with millions of rows
-CREATE INDEX IF NOT EXISTS log_event_upload ON log_event (upload_id, priority);

@@ -1,14 +1,13 @@
 # dashboard.py: the pages a logged in user sees after logging in
 #
 #   /dashboard            home()      the dashboard page: how many logs were uploaded, and how many were analyzed
-#   /dashboard/upload     upload()    pick one or more log files and upload them (saves them, does not analyze yet)
-#   /dashboard/analyze    analyze()   the Analyze button: sends the uploaded files through Logstash and saves the results
-#   /dashboard/analysis   analysis()  shown after Analyze: which files were analyzed, and how many logs were uploaded
-#
-# The flow: Upload saves each file in instance/uploads and adds a row to the upload table, then gives back the
-# upload ids. Analyze takes those ids, sends each file to Logstash (logstash.py), and saves every analyzed line
-# as a row in the log_event table. Every page uses @login_required, and users only ever see their own uploads.
+#   /dashboard/upload     upload()    File picker. POST validates and saves the files, sends each through Logstash into Elasticsearch 
+#									  (stamped with the user id and dataset 0, meaning not yet analyzed), then deletes the saved copy
+#   /dashboard/analyze    analyze()   A placeholder until Analyze reads from Elasticsearch
 
+# Every page uses @login_required to ensure the user is logged in
+
+# Flow: Upload goes from Flask, to Logstash, to Elasticsearch in one go, and nothing is kept on disk
 import os, time
 
 from flask import (
@@ -20,7 +19,7 @@ from armadillex.auth import login_required
 from armadillex.db import get_db
 from armadillex.upload import extensions, max_file_size
 from armadillex.logstash import (
-	LogstashError, clean_results, forward_file, is_ready, is_running, read_results
+	LogstashError, forward_file, is_ready
 )
 
 # Blueprint named dashboard
@@ -58,45 +57,70 @@ def upload_counts():
 		(g.user['id'],),
 	).fetchone()
 
-# Route for the upload page. GET shows the file picker, POST checks and saves one or more files
-# The Analyze button stays greyed out until files are uploaded, then sends those uploads through Logstash
-# The upload page sends the files in the background (XMLHttpRequest) so it can show progress, and gets a JSON result back
-# Without JavaScript the form posts normally and comes back to ?upload=<id>&upload=<id> so the Analyze button is ready
+# Route for the upload page. GET shows the file picker, POST checks and saves the files, sends each through Logstash into Elasticsearch
+# Files sent through Logstash are labeled with the user id and dataset id of 0, meaning not yet analyzed, then deletes the saved copy
+# The page uploads in the background (XMLHTTPRequest) to show progress and gets JSON back.
+# Without JavaScript, the form posts normally and shows flash messages.
 @bp.route('/dashboard/upload', methods=('GET', 'POST'))
 @login_required
 def upload():
 	if request.method == 'POST':
-		# check and save the files, then add a row to the upload table for each saved file
+
+		# Check the files and save them to disk
 		errors, saved = save_uploads()
-		upload_ids = [record_upload(filename, path) for filename, path in saved]
-		filenames = [filename for filename, path in saved]
 
-		# upload.js sends this header, so this is the JavaScript upload and it wants JSON back
+		# Logstash has to be running before anything can be sent
+		# deletes files already saved
+		if not is_ready():
+			errors.append('Logstash is not running, so nothing was processed. Start Logstash and upload again.')
+			for filename, path in saved:
+				os.remove(path)
+			saved = []
+		
+		sent = []
+
+		# Attempt to send the file with Logstash. If it worked, add it to sent
+		# if Logstash had an error, tell the user
+		# if there was any other kind of error, tell the user it could not be processed, log to the console for debugging
+		# remove the saved files from the uploads folder
+		for (filename, path) in saved:
+			try:
+				forward_file(path, filename, g.user['username'], user_id=g.user['id'], dataset_id=0)
+				sent.append(filename)
+			except LogstashError as error:
+				errors.append(f'{filename} was not processed: {error}')
+			except Exception:
+				errors.append(f'{filename} could not be processed')
+				current_app.logger.exception('Unexpected error sending ' + filename)
+			finally:
+				try:
+					os.remove(path)
+				except OSError:
+					current_app.logger.warning('Leftover file')
+
+		# Answer the page. If no files made it, then send errors with 400
+		# otherwise, send the good file names and errors
 		if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-			# every file was rejected: 400 tells upload.js to show the errors in red
-			if not saved:
+			if not sent:
 				return jsonify(error='\n'.join(errors)), 400
-			# upload_ids go into the Analyze form; errors are the rejected files, shown in their own red box
-			return jsonify(filenames=filenames, upload_ids=upload_ids, errors=errors)
+			return jsonify(filenames=sent, errors=errors)
 
-		# no JavaScript: show the messages on the page and come back to it
+		# No JavaScript, show the messages on the page and come back to it
 		for error in errors:
 			flash(error)
-		if not saved:
+
+		if not sent:
 			return redirect(url_for('dashboard.upload'))
-		them = 'it' if len(filenames) == 1 else 'them'
-		flash(f'Uploaded {join_names(filenames)}. Click Analyze to send {them} through Logstash.')
-		return redirect(url_for('dashboard.upload', upload=upload_ids))
 
-	# ?upload=<id> comes back from an upload or a failed analysis, so Analyze is ready for those files
-	upload_ids = [upload['id'] for upload in find_uploads(request.args.getlist('upload', type=int))]
+		flash(f'Uploaded and processed {join_names(sent)}. Click Analyze to check your logs for anomalies.')
+		return redirect(url_for('dashboard.upload'))
 
+	# Show the upload page
 	return render_template(
 		'upload.html',
 		extensions=sorted(extensions),
 		max_bytes=max_file_size,
 		max_size=max_size,
-		upload_ids=upload_ids,
 	)
 
 # Checks each uploaded file and saves the accepted ones into the instance uploads folder
@@ -111,7 +135,7 @@ def save_uploads():
 
 	errors = []
 	saved = []
-	allowed = ' and '.join('.' + ext for ext in sorted(extensions))  # EX: ".csv and .txt"
+	allowed = ' and '.join('.' + ext for ext in sorted(extensions))  # EX: ".csv and .txt and .log"
 	# each file is checked on its own; "continue" skips a rejected file and moves on to the next one
 	for index, file in enumerate(files):
 		# secure_filename strips paths and unsafe characters from the name
@@ -146,48 +170,9 @@ def save_uploads():
 
 	return errors, saved
 
-# Adds a saved upload to the upload table and returns its id
-# analyzed stays empty (NULL) until Analyze finishes, which is how the app tells uploaded and analyzed files apart
-def record_upload(filename, path):
-	db = get_db()
-	cursor = db.execute(
-		'INSERT INTO upload (user_id, filename, path) VALUES (?, ?, ?)',
-		(g.user['id'], filename, path),
-	)
-	db.commit()
-	return cursor.lastrowid
-
-# Returns the logged in user's uploads with these ids, in upload order. Other users' uploads are never returned
-def find_uploads(upload_ids):
-	if not upload_ids:
-		return []
-	# one ? per id, EX: 3 ids gives "?, ?, ?". The ids are passed separately, so this is safe from SQL injection
-	placeholders = ', '.join('?' * len(upload_ids))
-	return get_db().execute(
-		f'SELECT * FROM upload WHERE user_id = ? AND id IN ({placeholders}) ORDER BY id',
-		(g.user['id'], *upload_ids),
-	).fetchall()
-
 # Placeholder for analyze
 @bp.route('/dashboard/analyze', methods=('POST',))
 @login_required
 def analyze():
 	flash('Analysis is not available yet')
 	return redirect(url_for('dashboard.upload'))
-
-# Shown after an analysis: which files were analyzed, and how many log files the user has uploaded
-@bp.route('/dashboard/analysis')
-@login_required
-def analysis():
-	# the files that were just analyzed, named at the top of the page. Ids that are not analyzed (or not this user's) are skipped
-	uploads = [upload for upload in find_uploads(request.args.getlist('upload', type=int)) if upload['analyzed']]
-	if not uploads:
-		return redirect(url_for('dashboard.upload'))
-
-	# this page only shows Logs Uploaded; both counts are on the main dashboard (home)
-	return render_template(
-		'analysis.html',
-		filenames=join_names(upload['filename'] for upload in uploads),
-		file_count=len(uploads),
-		counts=upload_counts(),
-	)
