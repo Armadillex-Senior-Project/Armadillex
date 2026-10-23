@@ -99,6 +99,64 @@ def upload():
 		upload_ids=upload_ids,
 	)
 
+# Checks each uploaded file and saves the accepted ones into the instance uploads folder
+# Returns (errors, saved): a message for every rejected file, and (filename, saved path) for every saved file
+# One bad file does not stop the others from being saved
+def save_uploads():
+	# getlist gives every file picked in the "logfile" input (one or many). Empty names mean nothing was picked
+	files = [file for file in request.files.getlist('logfile') if file.filename]
+
+	if not files:
+		return ['Please choose a file to upload.'], []
+
+	errors = []
+	saved = []
+	allowed = ' and '.join('.' + ext for ext in sorted(extensions))  # EX: ".csv and .txt"
+	# each file is checked on its own; "continue" skips a rejected file and moves on to the next one
+	for index, file in enumerate(files):
+		# secure_filename strips paths and unsafe characters from the name
+		filename = secure_filename(file.filename)
+		# the part after the last dot, EX: "System.Log.TXT" gives "txt"
+		extension = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+		if extension not in extensions:
+			errors.append(f'{file.filename} was rejected. Only {allowed} files are allowed.')
+			continue
+
+		# max_file_size is for each file. seek to the end to find the size, then go back to the start
+		# (upload.js already skips files over the limit, so this catches uploads made without the page)
+		file.stream.seek(0, os.SEEK_END)
+		size = file.stream.tell()
+		file.stream.seek(0)
+		if size > max_file_size:
+			errors.append(f'{file.filename} was rejected. It is larger than {max_size}, the max size for each file.')
+			continue
+
+		# .txt and .csv are plain text, so a null byte means a binary file was renamed to look like one
+		# only the first 8 KB is checked, which is enough to catch renamed binaries without reading a huge file twice
+		if b'\x00' in file.stream.read(8192):
+			errors.append(f'{file.filename} was rejected. It is not a text file.')
+			continue
+		file.stream.seek(0)  # go back to the start so the whole file is saved
+
+		# prefix with the user id, time and position so uploads never overwrite each other, even with the same name
+		saved_name = f"{g.user['id']}_{int(time.time())}_{index}_{filename}"
+		path = os.path.join(current_app.config['UPLOAD_FOLDER'], saved_name)
+		file.save(path)
+		saved.append((filename, path))
+
+	return errors, saved
+
+# Adds a saved upload to the upload table and returns its id
+# analyzed stays empty (NULL) until Analyze finishes, which is how the app tells uploaded and analyzed files apart
+def record_upload(filename, path):
+	db = get_db()
+	cursor = db.execute(
+		'INSERT INTO upload (user_id, filename, path) VALUES (?, ?, ?)',
+		(g.user['id'], filename, path),
+	)
+	db.commit()
+	return cursor.lastrowid
+
 # Sends each uploaded file through Logstash, which breaks each line into level, priority, event ID, etc.
 # Logstash writes the parsed events to a results file, which are saved in the log_event table (the index for now)
 # Files stay saved even if this fails, so Analyze can be clicked again for the ones that failed
@@ -187,64 +245,6 @@ def analysis():
 		file_count=len(uploads),
 		counts=upload_counts(),
 	)
-
-# Checks each uploaded file and saves the accepted ones into the instance uploads folder
-# Returns (errors, saved): a message for every rejected file, and (filename, saved path) for every saved file
-# One bad file does not stop the others from being saved
-def save_uploads():
-	# getlist gives every file picked in the "logfile" input (one or many). Empty names mean nothing was picked
-	files = [file for file in request.files.getlist('logfile') if file.filename]
-
-	if not files:
-		return ['Please choose a file to upload.'], []
-
-	errors = []
-	saved = []
-	allowed = ' and '.join('.' + ext for ext in sorted(extensions))  # EX: ".csv and .txt"
-	# each file is checked on its own; "continue" skips a rejected file and moves on to the next one
-	for index, file in enumerate(files):
-		# secure_filename strips paths and unsafe characters from the name
-		filename = secure_filename(file.filename)
-		# the part after the last dot, EX: "System.Log.TXT" gives "txt"
-		extension = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
-		if extension not in extensions:
-			errors.append(f'{file.filename} was rejected. Only {allowed} files are allowed.')
-			continue
-
-		# max_file_size is for each file. seek to the end to find the size, then go back to the start
-		# (upload.js already skips files over the limit, so this catches uploads made without the page)
-		file.stream.seek(0, os.SEEK_END)
-		size = file.stream.tell()
-		file.stream.seek(0)
-		if size > max_file_size:
-			errors.append(f'{file.filename} was rejected. It is larger than {max_size}, the max size for each file.')
-			continue
-
-		# .txt and .csv are plain text, so a null byte means a binary file was renamed to look like one
-		# only the first 8 KB is checked, which is enough to catch renamed binaries without reading a huge file twice
-		if b'\x00' in file.stream.read(8192):
-			errors.append(f'{file.filename} was rejected. It is not a text file.')
-			continue
-		file.stream.seek(0)  # go back to the start so the whole file is saved
-
-		# prefix with the user id, time and position so uploads never overwrite each other, even with the same name
-		saved_name = f"{g.user['id']}_{int(time.time())}_{index}_{filename}"
-		path = os.path.join(current_app.config['UPLOAD_FOLDER'], saved_name)
-		file.save(path)
-		saved.append((filename, path))
-
-	return errors, saved
-
-# Adds a saved upload to the upload table and returns its id
-# analyzed stays empty (NULL) until Analyze finishes, which is how the app tells uploaded and analyzed files apart
-def record_upload(filename, path):
-	db = get_db()
-	cursor = db.execute(
-		'INSERT INTO upload (user_id, filename, path) VALUES (?, ?, ?)',
-		(g.user['id'], filename, path),
-	)
-	db.commit()
-	return cursor.lastrowid
 
 # Returns the logged in user's uploads with these ids, in upload order. Other users' uploads are never returned
 def find_uploads(upload_ids):

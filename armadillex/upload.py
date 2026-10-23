@@ -2,8 +2,8 @@ import os
 
 # These settings are used by dashboard.py (upload checks)
 UPLOAD_FOLDER = "uploads"        # instance/uploads: where uploaded log files are saved
-extensions = {"txt", "csv"}      # the only file types the upload accepts
-max_file_size = 2* pow(1024,3)   # max size is 2GB, code for 2GB size. For each file, not all files together
+extensions = {"txt", "csv", "log"}      # the only file types the upload accepts
+max_file_size = 2 * pow(1024,3)   # max size is 2GB, code for 2GB size. For each file, not all files together
 
 def init_app(app):
 	#Create the uploads folder inside the instance folder if it does not exist
