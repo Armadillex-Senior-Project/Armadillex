@@ -1,18 +1,16 @@
 # Everything the app does to talk to Logstash
 #
-# How a log gets sent
+# How a log gets sent:
 #   1. is_ready()      checks that Logstash is running before anything is sent
 #   2. forward_file()  reads the uploaded file (read_events) and POSTs its lines to Logstash in batches (send_batch)
 #   3. Logstash runs logstash/armadillex.conf: it breaks each line into level, priority, time, source, event ID, etc.
 #      and sends the results to Elasticsearch
 
-# Logstash's http input listens on logstash_url (127.0.0.1:8080)
-
 import csv, socket, time
 from urllib.parse import urlparse
-
 import requests
 
+# Logstash's http input listens on logstash_url (127.0.0.1:8080)
 logstash_url = "http://127.0.0.1:8080"   	# not localhost: Windows tries IPv6 (::1) first, which adds ~2s to every request
 logstash_timeout = 60            			# seconds
 logstash_status_timeout = 2      			# seconds to wait when checking if Logstash is up (is_ready)
@@ -39,24 +37,11 @@ def is_ready():
 	except OSError:
 		return False
 
-# commenting out for now because not necessary at the moment, could be used later
-#logstash_api_port = 9600         # Logstash's own monitoring port: open whenever Logstash runs, whichever pipeline it runs
-# Checks if Logstash itself is running, even if it is not running the Armadillex pipeline
-# Used when is_ready() is False to tell "Logstash is not started" apart from "Logstash was started with the wrong
-# pipeline" (EX: logstash.bat -f my-pipeline.conf), since only the Armadillex pipeline listens on logstash_url
-#def is_running():
-#	try:
-#		with socket.create_connection((urlparse(logstash_url).hostname, logstash_api_port), timeout=logstash_status_timeout):
-#			return True
-#	except OSError:
-#		return False
-
-
 # Reads a saved .txt, .log, or .csv file and sends it to Logstash in batches
-# Each line of a .txt file becomes one event with the line in "message"
+# Each line of a .txt or .log file becomes one event with the line in "message"
 # Each row of a .csv file (or Event Viewer .txt export) becomes one event with its columns under "csv", using the header row as names
-# fields (user_id, dataset_id) are added to every event so Logstash can tell which analysis it belongs to
-# Returns how many events were sent, or raises LogstashError if Logstash could not take them
+# fields (user_id, dataset_id) are added to every event so Logstash can tell who uploaded and which dataset it is in
+# Returns how many events were sent, a 0 if no log lines, or raises LogstashError if Logstash could not take them
 def forward_file(path, filename, uploaded_by, **fields):
 	sent = 0
 	batch = []
@@ -82,7 +67,7 @@ def forward_file(path, filename, uploaded_by, **fields):
 		raise
 	return sent
 
-# Yields one event per line (.txt) or row (.csv). utf-8-sig drops the byte order mark Excel adds to CSV files
+# Yields one event per line (.txt, .log) or row (.csv). utf-8-sig drops the byte order mark Excel adds to CSV files
 # "yield" hands back one event at a time instead of building a list of the whole file
 # errors='replace' turns any bytes that are not valid text into a placeholder instead of stopping the upload
 def read_events(path, filename):
