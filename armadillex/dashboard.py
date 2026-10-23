@@ -157,77 +157,23 @@ def record_upload(filename, path):
 	db.commit()
 	return cursor.lastrowid
 
-# Sends each uploaded file through Logstash, which breaks each line into level, priority, event ID, etc.
-# Logstash writes the parsed events to a results file, which are saved in the log_event table (the index for now)
-# Files stay saved even if this fails, so Analyze can be clicked again for the ones that failed
+# Returns the logged in user's uploads with these ids, in upload order. Other users' uploads are never returned
+def find_uploads(upload_ids):
+	if not upload_ids:
+		return []
+	# one ? per id, EX: 3 ids gives "?, ?, ?". The ids are passed separately, so this is safe from SQL injection
+	placeholders = ', '.join('?' * len(upload_ids))
+	return get_db().execute(
+		f'SELECT * FROM upload WHERE user_id = ? AND id IN ({placeholders}) ORDER BY id',
+		(g.user['id'], *upload_ids),
+	).fetchall()
+
+# Placeholder for analyze
 @bp.route('/dashboard/analyze', methods=('POST',))
 @login_required
 def analyze():
-	# the Analyze form has one hidden "upload" field per uploaded file; find_uploads skips ids that are not this user's
-	uploads = find_uploads(request.form.getlist('upload', type=int))
-	if not uploads:
-		flash('Please upload a file before clicking Analyze.')
-		return redirect(url_for('dashboard.upload'))
-
-	# check once before sending anything, so the user gets a clear message instead of waiting for retries
-	if not is_ready():
-		names = join_names(upload['filename'] for upload in uploads)
-		was = 'was' if len(uploads) == 1 else 'were'
-		# Logstash is up but nothing listens on logstash_url: it was started with a different pipeline (-f something.conf)
-		if is_running():
-			flash(
-				f'Logstash is running, but not the Armadillex pipeline, so {names} {was} not analyzed. '
-				r'Close Logstash and start it again with C:\logstash\logstash-9.5.5\bin\logstash.bat '
-				'(nothing after it, no -f), then click Analyze again.'
-			)
-		else:
-			flash(f'Logstash is not running, so {names} {was} not analyzed. Start Logstash and click Analyze again.')
-		return redirect(url_for('dashboard.upload', upload=[upload['id'] for upload in uploads]))
-
-	clean_results(current_app.config['RESULTS_FOLDER'])
-	analyzed = []   # ids that went through Logstash
-	failed = []     # ids that did not, so the user can try them again
-	# one file at a time; a file that fails does not stop the rest
-	for upload in uploads:
-		try:
-			analyze_upload(upload)
-			analyzed.append(upload['id'])
-		except LogstashError as error:
-			flash(f"Analyzing {upload['filename']} failed: {error}")
-			failed.append(upload['id'])
-
-	# go back so Analyze can retry only the files that failed
-	if failed:
-		if analyzed:
-			names = join_names(upload['filename'] for upload in uploads if upload['id'] in analyzed)
-			was = 'was' if len(analyzed) == 1 else 'were'
-			flash(f'{names} {was} analyzed.')
-		return redirect(url_for('dashboard.upload', upload=failed))
-
-	# everything worked: show the counts page, EX: /dashboard/analysis?upload=4&upload=5
-	return redirect(url_for('dashboard.analysis', upload=analyzed))
-
-# Sends one upload through Logstash and saves the analyzed events. Raises LogstashError if Logstash could not finish
-def analyze_upload(upload):
-	# a new results file for every analysis, so analyzing the same upload twice never mixes old and new events
-	# EX: upload 4 analyzed at 1792551374000 ms writes instance/analyzed/4_1792551374000.ndjson
-	analysis_id = f"{upload['id']}_{int(time.time() * 1000)}"
-	results_path = os.path.join(current_app.config['RESULTS_FOLDER'], analysis_id + '.ndjson')
-
-	# 1. send every line to Logstash. analysis_id goes with each line, and Logstash uses it to name the results file
-	sent = forward_file(
-		upload['path'], upload['filename'], g.user['username'],
-		upload_id=upload['id'], analysis_id=analysis_id,
-	)
-	# 2. read the analyzed lines back from the results file and save them in the log_event table
-	save_events(upload['id'], read_results(results_path, sent))
-
-	# 3. the results are in the database now, so the file is not needed any more
-
-	try:
-		os.remove(results_path)
-	except OSError:
-		pass  # Logstash still has it open; clean_results removes it later
+	flash('Analysis is not available yet')
+	return redirect(url_for('dashboard.upload'))
 
 # Shown after an analysis: which files were analyzed, and how many log files the user has uploaded
 @bp.route('/dashboard/analysis')
@@ -244,65 +190,4 @@ def analysis():
 		filenames=join_names(upload['filename'] for upload in uploads),
 		file_count=len(uploads),
 		counts=upload_counts(),
-	)
-
-# Returns the logged in user's uploads with these ids, in upload order. Other users' uploads are never returned
-def find_uploads(upload_ids):
-	if not upload_ids:
-		return []
-	# one ? per id, EX: 3 ids gives "?, ?, ?". The ids are passed separately, so this is safe from SQL injection
-	placeholders = ', '.join('?' * len(upload_ids))
-	return get_db().execute(
-		f'SELECT * FROM upload WHERE user_id = ? AND id IN ({placeholders}) ORDER BY id',
-		(g.user['id'], *upload_ids),
-	).fetchall()
-
-# Replaces the upload's saved events with the analyzed events from Logstash, in batches
-# Everything is undone if Logstash stops part way, so an upload never ends up half analyzed
-def save_events(upload_id, events):
-	db = get_db()
-	count = 0
-	batch = []
-	try:
-		# remove events from an earlier analysis of the same upload, so nothing is counted twice
-		db.execute('DELETE FROM log_event WHERE upload_id = ?', (upload_id,))
-		# events comes from read_results, one at a time, and is saved 1000 rows at a time
-		for event in events:
-			batch.append(event_row(upload_id, event))
-			if len(batch) == 1000:
-				insert_events(db, batch)
-				count += len(batch)
-				batch = []
-		insert_events(db, batch)
-		count += len(batch)
-		# mark the upload as analyzed, which is what "Logs Processed & Analyzed" counts
-		db.execute(
-			'UPDATE upload SET analyzed = CURRENT_TIMESTAMP, events = ? WHERE id = ?', (count, upload_id)
-		)
-		# nothing is kept until commit, so a failure before this point leaves the database as it was
-		db.commit()
-	except Exception:
-		db.rollback()
-		raise
-	return count
-
-# Saves many rows with one call (executemany), which is much faster than one INSERT per row
-def insert_events(db, rows):
-	db.executemany(
-		'INSERT INTO log_event (upload_id, line_number, priority, level, event_time, timestamp,'
-		' source, event_id, task_category, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-		rows,
-	)
-
-# Turns one event from Logstash into a log_event row
-# Event Viewer rows keep their text in "description"; other .csv rows have no message, so their columns are shown instead
-# The fields (level, priority, event_id, ...) are the ones Logstash added in logstash/armadillex.conf
-# .get() gives None for a field Logstash could not find, EX: a plain text line has no event_id
-def event_row(upload_id, event):
-	message = event.get('description') or event.get('message')
-	if not message:
-		message = ', '.join(f'{name}: {value}' for name, value in (event.get('csv') or {}).items() if value)
-	return (
-		upload_id, event.get('line_number'), event.get('priority'), event.get('level'), event.get('event_time'),
-		event.get('@timestamp'), event.get('source'), event.get('event_id'), event.get('task_category'), message,
 	)
