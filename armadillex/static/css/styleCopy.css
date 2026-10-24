@@ -374,6 +374,30 @@ input[type="submit"][aria-busy="true"] {
   border-color: var(--green-border);
 }
 
+.counts {
+  margin: 0 0 20px;
+  border-top: 1px solid var(--line);
+}
+
+.counts div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.counts dt {
+  color: var(--text-dim);
+}
+
+.counts dd {
+  margin: 0;
+  font-family: Consolas, monospace;
+  font-weight: 500;
+}
+
 /*Landing Page*/
 .landing {
   display: flex;

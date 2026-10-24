@@ -65,6 +65,16 @@
 </div>
 <div class="panel">
   <h2>Your logs</h2>
+  <dl class="counts">
+    <div>
+      <dt>Waiting for analysis</dt>
+      <dd id="waiting-count">{% if waiting is none %}Unavailable{% else %}{{ waiting }} event{{ '' if waiting == 1 else 's' }}{% endif %}</dd>
+    </div>
+    <div>
+      <dt>Analyzed</dt>
+      <dd id="analyzed-count">{% if analyzed is none %}Unavailable{% else %}{{ analyzed }} event{{ '' if analyzed == 1 else 's' }}{% endif %}</dd>
+    </div>
+  </dl>
   <button type="button" class="btn btn-primary" disabled>Analyze</button>
   <p class="hint">Analysis is not available yet.</p>
 </div>

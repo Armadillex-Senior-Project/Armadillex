@@ -1,9 +1,10 @@
 # dashboard.py: the pages a logged in user sees after logging in
 #
-#   /dashboard            home()      the dashboard page
-#   /dashboard/upload     upload()    File picker. POST validates and saves the files, sends each through Logstash into Elasticsearch 
-#									  (stamped with the user id and dataset 0, meaning not yet analyzed), then deletes the saved copy
-#   /dashboard/analyze    analyze()   A placeholder until Analyze reads from Elasticsearch
+#   /dashboard            home()     	the dashboard page
+#   /dashboard/upload     upload()    	File picker. POST validates and saves the files, sends each through Logstash into Elasticsearch 
+#									  	(stamped with the user id and dataset 0, meaning not yet analyzed), then deletes the saved copy
+#										It also shows the analyzed and waiting counts in the GET
+#   /dashboard/analyze    analyze()   	A placeholder until Analyze reads from Elasticsearch
 
 # Every page uses @login_required to ensure the user is logged in
 
@@ -20,6 +21,7 @@ from armadillex.upload import extensions, max_file_size, max_size, join_names, s
 from armadillex.logstash import (
 	LogstashError, forward_file, is_ready
 )
+from armadillex.elasticsearch import count_waiting, count_analyzed
 
 # Blueprint named dashboard
 bp = Blueprint('dashboard', __name__)
@@ -88,8 +90,12 @@ def upload():
 		if not sent:
 			return redirect(url_for('dashboard.upload'))
 
-		flash(f'Uploaded and processed {join_names(sent)}. Click Analyze to check your logs for anomalies.')
+		flash(f'Uploaded and processed {join_names(sent)}.')
 		return redirect(url_for('dashboard.upload'))
+
+	# counts for the your logs box. None means Elasticsearch could not be reached
+	waiting = count_waiting(g.user['id'])
+	analyzed = count_analyzed(g.user['id'])
 
 	# Show the upload page
 	return render_template(
@@ -97,6 +103,8 @@ def upload():
 		extensions=sorted(extensions),
 		max_bytes=max_file_size,
 		max_size=max_size,
+		waiting=waiting,
+		analyzed=analyzed,
 	)
 
 # Placeholder for analyze
