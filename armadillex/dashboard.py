@@ -21,7 +21,7 @@ from armadillex.upload import extensions, max_file_size, max_size, join_names, s
 from armadillex.logstash import (
 	LogstashError, forward_file, is_ready
 )
-from armadillex.elasticsearch import count_waiting, count_analyzed
+from armadillex.elasticsearch import count_waiting, count_analyzed, is_up
 
 # Blueprint named dashboard
 bp = Blueprint('dashboard', __name__)
@@ -44,10 +44,16 @@ def upload():
 		# Check the files and save them to disk
 		errors, saved = save_uploads()
 
-		# Logstash has to be running before anything can be sent
-		# deletes files already saved
+		# Logstash and Elasticsearch has to be running before anything can be sent
+		# deletes files already saved if there is an error
+		problem = None
 		if not is_ready():
-			errors.append('Logstash is not running, is using the wrong config, or still starting, so nothing was processed. Ensure Logstash is running and try again.')
+			problem = 'Logstash is not running, is using the wrong config, or is still starting, so nothing was processed. Ensure Logstash is running and try again.'
+		elif not is_up():
+			problem = 'Elasticsearch is not running, does not have the correct certificate, password env, home env, or is still starting. Ensure Elasticsearch is running and try again.'
+		
+		if problem:
+			errors.append(problem)
 			for filename, path in saved:
 				os.remove(path)
 			saved = []
