@@ -10,7 +10,7 @@
 
 # Flow: Upload goes from Flask, to Logstash, to Elasticsearch in one go, and nothing is kept on disk
 
-import os
+import os, time
 
 from flask import (
 	Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, url_for
@@ -57,6 +57,12 @@ def upload():
 			for filename, path in saved:
 				os.remove(path)
 			saved = []
+
+		# count the number of events in elasticsearch before the upload, so we can update the waiting and analyzed buttons in real time on the upload page
+		before = None
+		if saved:
+			before = count_waiting(g.user['id'])
+		total_events = 0
 		
 		sent = []
 
@@ -71,6 +77,7 @@ def upload():
 					errors.append(f'{filename} has no log lines')
 				else:
 					sent.append(filename)
+					total_events += lines
 			except LogstashError as error:
 				errors.append(f'{filename} was not processed: {error}')
 			except Exception:
@@ -82,12 +89,26 @@ def upload():
 				except OSError:
 					current_app.logger.warning('Leftover file')
 
+		waiting = None
+		analyzed = None
+		# only wait if we have a starting count, and at least one event was actually sent
+		# try 14 attempts with 0.5 second delay for max 7 second total. Count the waiting events, dataset id 0, until we get the expected number
+		if before is not None and total_events > 0:
+			after = before + total_events
+			for attempt in range(14):
+				waiting = count_waiting(g.user['id'])
+				if waiting is not None and waiting >= after:
+					break
+				time.sleep(0.5)
+			analyzed = count_analyzed(g.user['id'])
+
+
 		# Answer the page. If no files made it, then send errors with 400
 		# otherwise, send the good file names and errors
 		if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
 			if not sent:
 				return jsonify(error='\n'.join(errors)), 400
-			return jsonify(filenames=sent, errors=errors)
+			return jsonify(filenames=sent, errors=errors, waiting=waiting, analyzed=analyzed)
 
 		# No JavaScript, show the messages on the page and come back to it
 		for error in errors:

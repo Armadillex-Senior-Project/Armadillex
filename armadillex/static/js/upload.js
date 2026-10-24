@@ -11,6 +11,8 @@
 const form = document.getElementById("upload-form");
 const input = form.querySelector('input[type="file"]');
 const button = form.querySelector('input[type="submit"]'); // the Upload button
+const waitingCount = document.getElementById("waiting-count");
+const analyzedCount = document.getElementById("analyzed-count");
 const progress = document.getElementById("upload-progress");
 const bar = document.getElementById("progress-bar");
 const percent = document.getElementById("progress-percent");
@@ -62,6 +64,28 @@ function formatBytes(bytes) {
 function describeFiles(files) {
   return files.length === 1 ? files[0].name : files.length + " files";
 }
+
+// "1 event" or "N events", EX: 1 becomes "1 event", 240 becomes "240 events"
+function formatEvents(n) {
+  if (n === 1) {
+    return n + " event";
+  }
+  else {
+    return n + " events";
+  }
+}
+
+// Writes the new counts into the Your logs box
+// A count that is not a number means the server could not ask Elasticsearch (it sent null), so that line keeps its old text
+function showCounts(waiting, analyzed) {
+  if (typeof waiting === "number") {
+    waitingCount.textContent = formatEvents(waiting);
+  }
+  if (typeof analyzed === "number") {
+    analyzedCount.textContent = formatEvents(analyzed);
+  }
+}
+
 
 // Splits the picked files into ones small enough to upload, and a message for each one that is too large
 // The max size is for EACH file. A file over it is never sent (so a huge file is not uploaded just to be rejected),
@@ -144,8 +168,13 @@ form.addEventListener("submit", (event) => {
         "Uploaded " + data.filenames.join(", ") + " (" + formatBytes(total) + ") in " + formatSeconds(elapsed) + ".",
         "success"
       );
+      
       // files the server rejected (wrong format) go in their own red box, with the ones too large to send
       showRejected(tooBig.concat(data.errors));
+
+      // 
+      showCounts(data.waiting, data.analyzed);
+
       form.reset(); // clear the file picker
       button.disabled = true; // nothing picked any more
       return;

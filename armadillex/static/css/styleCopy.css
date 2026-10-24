@@ -293,10 +293,11 @@ input[type="submit"][aria-busy="true"] {
 
 .upload-form input[type="submit"] {
   margin-top: 0;
+  margin-left: auto;
 }
 
 .upload-form input[type="file"] {
-  flex: 1 1 200px;
+  width: 240px;
   max-width: 100%;
   color: var(--text-dim);
   font: inherit;
