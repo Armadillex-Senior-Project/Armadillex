@@ -6,5 +6,5 @@ from flask import (
 bp = Blueprint('landing', __name__)
 
 @bp.route('/')
-def index():
-	return render_template('index.html')
+def landing():
+	return render_template('landing.html')

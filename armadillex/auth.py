@@ -113,7 +113,7 @@ def load_logged_in_user():
 @bp.route('/logout')
 def logout():
 	session.clear()
-	return redirect(url_for('landing.index'))
+	return redirect(url_for('landing.landing'))
 
 # Verifies the user is logged in. A wrapper to wrap the original view
 # Checks the user is loaded in, then calls the original function and continues normally

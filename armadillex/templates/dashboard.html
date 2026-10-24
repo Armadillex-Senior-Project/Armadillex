@@ -1,19 +1,12 @@
-{% extends 'base.html' %} {% block title %}Dashboard{% endblock %} {% block
-header %}
-{% endblock %} {% block content %}
-<div class="dashboard-wrap">
-  <div class="hero">
-    <span class="badge">Armadillex</span>
-    <h1>Security Dashboard</h1>
-    <p>Log analysis &amp; anomaly detection at a glance</p>
+{% extends 'base.html' %}
+{% block header %}
+<h1>{% block title %}Dashboard{% endblock %}</h1>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  <p>Upload web server logs or Windows Event Viewer exports to check them for anomalous activity.</p>
+  <div class="panel-actions">
+    <a href="{{ url_for('dashboard.upload') }}" class="btn btn-primary">Upload logs</a>
   </div>
-
-  <div class="panel">
-    <div class="panel-icon">🛡️</div>
-    <p>Welcome to the Armadillex dashboard, {{ g.user['username'] }}.</p>
-    <div class="panel-actions">
-      <a href="{{ url_for('dashboard.upload') }}" class="btn btn-primary">Upload</a>
-    </div>
-  </div> 
 </div>
 {% endblock %}
