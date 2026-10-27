@@ -1,37 +1,12 @@
-{% extends 'base.html' %} {% block title %}Dashboard{% endblock %} {% block
-header %}
-{% endblock %} {% block content %}
-<div class="dashboard-wrap">
-  <div class="hero">
-    <span class="badge">Armadillex</span>
-    <h1>Security Dashboard</h1>
-    <p>Log analysis &amp; anomaly detection at a glance</p>
-  </div>
-
-  <!-- this user's log counts, from upload_counts() in dashboard.py. Analyzed only counts files that went through Logstash -->
-  <div class="panel counts-panel">
-    <div class="summary">
-      <div>
-        <div class="stat-label">Logs Uploaded</div>
-        <div class="stat-value">{{ counts['uploaded'] }}</div>
-      </div>
-      <div>
-        <div class="stat-label">Logs Processed &amp; Analyzed</div>
-        <div class="stat-value">{{ counts['analyzed'] }}</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="panel-icon">🛡️</div>
-    <p>Welcome to the Armadillex dashboard, {{ g.user['username'] }}.</p>
-    <div class="panel-actions">
-      <a href="{{ url_for('dashboard.upload') }}" class="btn btn-primary">Upload</a>
-    </div>
-  </div>
-
-  <div class="footer">
-    Armadillex · Log Analysis &amp; Anomaly Detection System
+{% extends 'base.html' %}
+{% block header %}
+<h1>{% block title %}Dashboard{% endblock %}</h1>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  <p>Upload web server logs or Windows Event Viewer exports to check them for anomalous activity.</p>
+  <div class="panel-actions">
+    <a href="{{ url_for('dashboard.upload') }}" class="btn btn-primary">Upload logs</a>
   </div>
 </div>
 {% endblock %}

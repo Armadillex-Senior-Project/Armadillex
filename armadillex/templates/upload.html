@@ -1,101 +1,82 @@
-{% extends 'base.html' %} {% block title %}Upload Logs{% endblock %} {% block
-header %} {% endblock %} {% block content %}
+{% extends 'base.html' %}
+{% block header %}
+<h1>{% block title %}Upload Logs{% endblock %}</h1>
+{% endblock %}
+{% block content %}
+<!-- the accepted types and max size come from extensions and max_file_size in upload.py -->
+<p>Upload web server logs or Windows Event Viewer exports.</p>
+<p>
+  Accepted file types:
+  {% for ext in extensions %}.{{ ext }}{{ ', ' if not loop.last }}{% endfor %}.
+  Maximum size: {{ max_size }} per file.
+</p>
+
 <!-- Upload Logs page (dashboard.upload in dashboard.py). upload.js makes the buttons, progress bar and messages work.
      Without JavaScript the forms still work as normal form posts -->
-<div class="dashboard-wrap">
-  <div class="hero">
-    <span class="badge">Armadillex</span>
-    <h1>Upload Logs</h1>
-    <p>Upload a log file, then analyze it with Logstash</p>
-  </div>
+<div class="panel">
+  <!-- upload form: enctype multipart/form-data is needed to send files.
+        data-max-bytes / data-max-size pass the size limit to upload.js so it can warn before uploading -->
+  <form
+    id="upload-form"
+    class="upload-form"
+    method="post"
+    action="{{ url_for('dashboard.upload') }}"
+    enctype="multipart/form-data"
+    data-max-bytes="{{ max_bytes }}"
+    data-max-size="{{ max_size }}"
+  >
+    <!-- multiple: pick one log or several at once -->
+    <input type="file" name="logfile" multiple required />
+    <input type="submit" value="Upload" class="btn btn-primary" />
+  </form>
 
-  <div class="panel">
-    <div class="panel-icon">📄</div>
-    <!-- upload form: enctype multipart/form-data is needed to send files.
-         data-max-bytes / data-max-size pass the size limit to upload.js so it can warn before uploading -->
-    <form
-      id="upload-form"
-      class="upload-form"
-      method="post"
-      action="{{ url_for('dashboard.upload') }}"
-      enctype="multipart/form-data"
-      data-max-bytes="{{ max_bytes }}"
-      data-max-size="{{ max_size }}"
-    >
-      <!-- multiple: pick one log or several at once -->
-      <input type="file" name="logfile" multiple required />
-      <input type="submit" value="Upload" class="btn btn-primary" />
-      <!-- sits under Upload but belongs to analyze-form (form attribute), so it never sends the file input -->
-      <!-- greyed out until files have finished uploading; upload.js fills analyze-form with those uploads -->
-      <input
-        type="submit"
-        id="analyze-button"
-        form="analyze-form"
-        value="Analyze"
-        class="btn btn-primary analyze-button"
-        {% if not upload_ids %}disabled{% endif %}
-      />
-    </form>
-    <!-- one hidden "upload" field per uploaded file that Analyze should send through Logstash -->
-    <!-- The server fills them in when the page comes back from an upload (?upload=...); upload.js fills them after a background upload.
-         hidden: the form itself is never shown, only its Analyze button above -->
-    <form
-      id="analyze-form"
-      method="post"
-      action="{{ url_for('dashboard.analyze') }}"
-      hidden
-    >
-      {% for upload_id in upload_ids %}
-      <input type="hidden" name="upload" value="{{ upload_id }}" />
-      {% endfor %}
-    </form>
-    <!-- progress bar, hidden until an upload starts. upload.js sets the bar width, percentage and time left -->
-    <div id="upload-progress" class="upload-progress" hidden>
-      <div class="progress-track">
-        <div
-          id="progress-bar"
-          class="progress-bar"
-          role="progressbar"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow="0"
-        ></div>
-      </div>
-      <div class="progress-info">
-        <span id="progress-percent">0%</span>
-        <span id="progress-time"></span>
-      </div>
+  <!-- progress bar, hidden until an upload starts. upload.js sets the bar width, percentage and time left -->
+  <div id="upload-progress" class="upload-progress" hidden>
+    <div class="progress-track">
+      <div
+        id="progress-bar"
+        class="progress-bar"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      ></div>
     </div>
-    <!-- main message: green when files were uploaded, red when nothing could be uploaded.
-         aria-live makes screen readers read it out when it changes -->
-    <div
-      id="upload-message"
-      class="upload-message"
-      role="status"
-      aria-live="polite"
-    ></div>
-    <!-- separate red box for files that were rejected when other files in the same upload were accepted -->
-    <div
-      id="upload-rejected"
-      class="upload-message error"
-      role="alert"
-      hidden
-    ></div>
-    <!-- the accepted types and max size come from extensions and max_file_size in db.py -->
-    <div class="hint">
-      Pick one or more files · Accepted: {% for ext in extensions %}.{{ ext }}{{ ', ' if not loop.last
-      }}{% endfor %} · max {{ max_size }} per file
-    </div>
-    <div class="panel-actions">
-      <a href="{{ url_for('dashboard.home') }}" class="btn btn-secondary"
-        >Back to Dashboard</a
-      >
+    <div class="progress-info">
+      <span id="progress-percent">0%</span>
+      <span id="progress-time"></span>
     </div>
   </div>
-
-  <div class="footer">
-    Armadillex · Log Analysis &amp; Anomaly Detection System
-  </div>
+  <!-- main message: green when files were uploaded, red when nothing could be uploaded.
+        aria-live makes screen readers read it out when it changes -->
+  <div
+    id="upload-message"
+    class="upload-message"
+    role="status"
+    aria-live="polite"
+  ></div>
+  <!-- separate red box for files that were rejected when other files in the same upload were accepted -->
+  <div
+    id="upload-rejected"
+    class="upload-message error"
+    role="alert"
+    hidden
+  ></div>
+</div>
+<div class="panel">
+  <h2>Your logs</h2>
+  <dl class="counts">
+    <div>
+      <dt>Waiting for analysis</dt>
+      <dd id="waiting-count">{% if waiting is none %}Unavailable{% else %}{{ waiting }} event{{ '' if waiting == 1 else 's' }}{% endif %}</dd>
+    </div>
+    <div>
+      <dt>Analyzed</dt>
+      <dd id="analyzed-count">{% if analyzed is none %}Unavailable{% else %}{{ analyzed }} event{{ '' if analyzed == 1 else 's' }}{% endif %}</dd>
+    </div>
+  </dl>
+  <button type="button" class="btn btn-primary" disabled>Analyze</button>
+  <p class="hint">Analysis is not available yet.</p>
 </div>
 <script src="{{ url_for('static', filename='js/upload.js') }}"></script>
 {% endblock %}

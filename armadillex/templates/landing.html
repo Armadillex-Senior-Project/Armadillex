@@ -1,0 +1,23 @@
+{% extends 'base.html' %} {% block title %}Armadillex{% endblock %} 
+{% block header %}{% endblock %} 
+{% block content %}
+<div class="landing">
+  <div class="landing-text">
+    <h1>Spot anomalous activity in your logs</h1>
+    <p>Upload a web server log or a Windows Event Viewer export. Armadillex will parse and analyze for suspicious activity and anomalies.</p>
+    <div class="auth-actions">
+      {% if g.user %}
+      <a href="{{ url_for('dashboard.home') }}" class="btn btn-primary">Go to Dashboard</a>
+      {% else %}
+      <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Log In</a>
+      <a href="{{ url_for('auth.register') }}" class="btn btn-secondary">Register</a>
+      {% endif %}
+    </div>
+  </div>
+  <img
+    class="landing-image"
+    src="{{ url_for('static', filename='images/dashboard-preview.png') }}"
+    alt="Placeholder for a Kibana dashboard screenshot"
+  />
+</div>
+{% endblock %}

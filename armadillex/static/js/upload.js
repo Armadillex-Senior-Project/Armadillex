@@ -1,20 +1,18 @@
 // Upload page: sends the files in the background so the page stays put, and shows a progress bar
 // with the percentage, time left, and how long the upload took
 // One file or several can be picked. The server checks the format after the upload and the result is shown as a success or error message
-// Upload stays greyed out until a file is picked, and Analyze until the files have finished uploading
 //
 // The flow on this page:
 //   1. pick files       -> Upload turns on (the "change" listener)
 //   2. click Upload     -> the files are sent with XMLHttpRequest so the bar can show progress (the form "submit" listener)
-//   3. server answers   -> a green message for the uploaded files, a red box for rejected ones, and Analyze turns on (the "load" listener)
-//   4. click Analyze    -> analyze-form posts the upload ids to /dashboard/analyze, and the server opens the results page
+//   3. server answers   -> a green message for the uploaded files, a red box for rejected ones
 
 // The parts of upload.html this script uses, found by their id
 const form = document.getElementById("upload-form");
 const input = form.querySelector('input[type="file"]');
 const button = form.querySelector('input[type="submit"]'); // the Upload button
-const analyzeForm = document.getElementById("analyze-form");
-const analyzeButton = document.getElementById("analyze-button");
+const waitingCount = document.getElementById("waiting-count");
+const analyzedCount = document.getElementById("analyzed-count");
 const progress = document.getElementById("upload-progress");
 const bar = document.getElementById("progress-bar");
 const percent = document.getElementById("progress-percent");
@@ -67,6 +65,28 @@ function describeFiles(files) {
   return files.length === 1 ? files[0].name : files.length + " files";
 }
 
+// "1 event" or "N events", EX: 1 becomes "1 event", 240 becomes "240 events"
+function formatEvents(n) {
+  if (n === 1) {
+    return n + " event";
+  }
+  else {
+    return n + " events";
+  }
+}
+
+// Writes the new counts into the Your logs box
+// A count that is not a number means the server could not ask Elasticsearch (it sent null), so that line keeps its old text
+function showCounts(waiting, analyzed) {
+  if (typeof waiting === "number") {
+    waitingCount.textContent = formatEvents(waiting);
+  }
+  if (typeof analyzed === "number") {
+    analyzedCount.textContent = formatEvents(analyzed);
+  }
+}
+
+
 // Splits the picked files into ones small enough to upload, and a message for each one that is too large
 // The max size is for EACH file. A file over it is never sent (so a huge file is not uploaded just to be rejected),
 // and the other files are still uploaded. The format is checked by the server
@@ -83,48 +103,15 @@ function splitFiles(files) {
   return { ok, tooBig };
 }
 
-// Fills the Analyze form with one hidden "upload" field per uploaded file, or greys Analyze out when ids is empty
-// EX: ids [4, 5] gives <input type="hidden" name="upload" value="4"> and one for 5, so Analyze sends both
-function setAnalyze(ids) {
-  analyzeForm.replaceChildren(); // remove the fields from the last upload
-  for (const id of ids) {
-    const field = document.createElement("input");
-    field.type = "hidden";
-    field.name = "upload";
-    field.value = id;
-    analyzeForm.append(field);
-  }
-  analyzeButton.disabled = !ids.length;
-}
-
 // Upload starts greyed out because no file is picked yet
 button.disabled = !input.files.length;
 
-// Clear the last result when new files are picked. Analyze waits until the new files are uploaded
+// Clear the last result when new files are picked
 input.addEventListener("change", () => {
   button.disabled = !input.files.length;
   progress.hidden = true;
   showMessage("", "");
   showRejected([]);
-  setAnalyze([]);
-});
-
-// Analyze posts normally and the server goes to the results page when Logstash is done
-// This only updates the page while the server works, so the user knows to wait
-analyzeForm.addEventListener("submit", () => {
-  analyzeButton.value = "Analyzing…";
-  analyzeButton.setAttribute("aria-busy", "true"); // shows the "busy" cursor (see .btn[aria-busy] in style.css)
-  // disabled after this event, so the form still submits
-  setTimeout(() => {
-    analyzeButton.disabled = true;
-    button.disabled = true;
-    input.disabled = true;
-  });
-  const count = analyzeForm.elements.length; // one hidden field per file
-  showMessage(
-    "Sending " + (count === 1 ? "the file" : count + " files") + " through Logstash and breaking " +
-      (count === 1 ? "it" : "them") + " down. Big files can take a while…"
-  );
 });
 
 // Upload: sends the files in the background instead of letting the form reload the page
@@ -175,19 +162,21 @@ form.addEventListener("submit", (event) => {
     // at least one file was uploaded
     if (xhr.status === 200 && data.filenames) {
       const total = files.reduce((sum, file) => sum + file.size, 0);
-      const them = data.filenames.length === 1 ? "it" : "them";
       setProgress(100);
       timeText.textContent = "Took " + formatSeconds(elapsed);
       showMessage(
-        "Uploaded " + data.filenames.join(", ") + " (" + formatBytes(total) + ") in " + formatSeconds(elapsed) +
-          ". Click Analyze to send " + them + " through Logstash.",
+        "Uploaded " + data.filenames.join(", ") + " (" + formatBytes(total) + ") in " + formatSeconds(elapsed) + ".",
         "success"
       );
+      
       // files the server rejected (wrong format) go in their own red box, with the ones too large to send
       showRejected(tooBig.concat(data.errors));
+
+      // 
+      showCounts(data.waiting, data.analyzed);
+
       form.reset(); // clear the file picker
       button.disabled = true; // nothing picked any more
-      setAnalyze(data.upload_ids); // Analyze turns on for the files that were just uploaded
       return;
     }
 
@@ -229,7 +218,6 @@ form.addEventListener("submit", (event) => {
   showRejected([]);
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
-  setAnalyze([]);
 
   start = performance.now();
   // FormData holds the files under the name "logfile", the same as a normal form post

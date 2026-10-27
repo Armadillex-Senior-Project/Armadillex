@@ -5,5 +5,5 @@ from flask import (
 bp = Blueprint('about', __name__)
 
 @bp.route('/about')
-def index():
+def about():
 	return render_template('about.html')
