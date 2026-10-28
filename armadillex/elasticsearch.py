@@ -3,9 +3,14 @@
 import os
 import requests
 
-elasticsearch_url = "https://localhost:9200"							# url for elasticsearch, uses localhost like the armadillex.conf output
+elasticsearch_url = "https://localhost:9200"							# url for Elasticsearch, uses localhost like the armadillex.conf output
 index = "armadillex-logs"												# where security data is stored. Sync it with armadillex.conf output
-es_home = os.environ.get("ES_HOME")										# get the environmental path for elasticsearch home
+es_home = os.environ.get("ES_HOME")										# get the environmental path for Elasticsearch home
+max_events = 10000														# Elasticsearch's search returns at most 10,000 hits per request
+fetch_timeout = 30														# timeout for the events search
+
+
+
 # certificate the curl commands use with --cacert
 if es_home:
 	ca_cert = os.path.join(es_home, "config", "certs", "http_ca.crt")
@@ -76,3 +81,42 @@ def count_analyzed(user_id):
 		}
 	}
 	return count_events(query)
+
+# Gets the events of one user that are waiting for analysis (dataset_id 0) based on oldest first
+# Gives back a list of (event_id, event) pairs, or None if it could not happen
+def fetch_events(user_id):
+	# Certificate or password is missing, so setup was not finished
+	if not password or not ca_cert:
+		return None
+
+	# query to get all of the events waiting to be analyzed, based on the user id and dataset id of 0
+	# oldest first, so each pass takes the next oldest events
+	query = {
+		"size": max_events,
+		"sort": [{"@timestamp": "asc"}],
+		"query": {
+			"bool": {
+				"filter": [
+					{"term": {"user_id": user_id}},
+					{"term": {"dataset_id": 0}}
+				]
+			}
+		}
+	}
+
+	try:
+		# https://localhost:9200/<index name>/_search
+		response = requests.post(elasticsearch_url + "/" + index + "/_search", json=query, auth=("elastic", password), verify=ca_cert, timeout=fetch_timeout)
+		if not response.ok:
+			return None
+
+		# EX: every hit looks like {"_id": "abc123imanId", "_source": {all the event stuff}}
+		# each hit is a dictionary with two keys, the id and source, where the source value is the extracted fields based on logstash config
+		results = response.json()["hits"]["hits"]
+		events = []
+		for hit in results:
+			# EX: [("abc123imanId", {"client_ip": "192...."}), (another pair here)]
+			events.append((hit["_id"], hit["_source"]))
+		return events
+	except requests.RequestException:
+		return None
