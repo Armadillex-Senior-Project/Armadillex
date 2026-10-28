@@ -41,6 +41,10 @@ def create_app(test_config=None):
 	from . import about
 	app.register_blueprint(about.bp)
 
+	# import all from kibana.py and register the blueprint for the kibana page
+	from . import kibana
+	app.register_blueprint(kibana.bp)
+
 	from . import upload
 	upload.init_app(app)
 
