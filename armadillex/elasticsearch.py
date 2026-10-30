@@ -6,6 +6,7 @@ import json
 
 elasticsearch_url = "https://localhost:9200"							# url for Elasticsearch, uses localhost like the armadillex.conf output
 index = "armadillex-logs"												# where security data is stored. Sync it with armadillex.conf output
+alerts_index = "armadillex-alerts"										# a second index for the alerts
 es_home = os.environ.get("ES_HOME")										# get the environmental path for Elasticsearch home
 max_events = 10000														# Elasticsearch's search returns at most 10,000 hits per request
 fetch_timeout = 30														# timeout for the events search
@@ -164,7 +165,6 @@ def save_updates(updates):
 		lines = []
 
 		# bulk requests need the update and which event it is, and then doc with a dictionary, both in string format
-		
 		for event_id, fields in chunk:
 			lines.append(json.dumps({"update": {"_id": event_id}}))
 			lines.append(json.dumps({"doc": fields}))
@@ -186,3 +186,33 @@ def save_updates(updates):
 		saved += len(chunk)
 
 	return saved
+
+# sends a bulk request to Elasticsearch to create a new document for each alert
+def save_alerts(alerts):
+	# Certificate or password is missing, so setup was not finished
+	if not password or not ca_cert:
+		return None
+
+	if not alerts:
+		return 0
+
+	lines = []
+	for alert in alerts:
+		lines.append(json.dumps({"index": {}}))
+		lines.append(json.dumps(alert))
+	body = "\n".join(lines) + "\n"
+
+	try:
+		# send the request to elasticsearch saying to read the body line by line (ndjson means one json object per line) and make the changes visible immediately
+		# https://localhost:9200/<index name>/_bulk
+		response = requests.post(elasticsearch_url + "/" + alerts_index + "/_bulk", data=body, 
+									headers={"Content-Type": "application/x-ndjson"}, params={"refresh": "true"}, 
+									auth=("elastic", password), verify=ca_cert, timeout=fetch_timeout)
+		if not response.ok:
+			return None
+		if response.json()["errors"]:
+			return None
+	except requests.RequestException:
+		return None
+
+	return len(alerts)

@@ -22,8 +22,9 @@ from armadillex.upload import extensions, max_file_size, max_size, join_names, s
 from armadillex.logstash import (
 	LogstashError, forward_file, is_ready
 )
-from armadillex.elasticsearch import count_waiting, count_analyzed, is_up, fetch_events, next_dataset_id, save_updates
+from armadillex.elasticsearch import count_waiting, count_analyzed, is_up, fetch_events, next_dataset_id, save_updates, save_alerts
 from armadillex.analysis import group_events, build_features, detect, build_updates
+from armadillex.alerts import build_alerts
 
 # Blueprint named dashboard
 bp = Blueprint('dashboard', __name__)
@@ -137,7 +138,7 @@ def upload():
 		analyzed=analyzed,
 	)
 
-# Placeholder for analyze
+
 @bp.route('/dashboard/analyze', methods=('POST',))
 @login_required
 def analyze():
@@ -168,10 +169,17 @@ def analyze():
 		flash("The analysis was not completed entirely. Some events may have been analyzed, or Elasticsearch is not running.")
 		return redirect(url_for('dashboard.upload'))
 
+	alerts = build_alerts(user, dataset_id, keys, matrix, results, groups)
+	saved_alerts = save_alerts(alerts)
+
+	if saved_alerts is None:
+		flash("Events were analyzed, but the alerts could not be saved.")
+		return redirect(url_for('dashboard.upload'))
+
 	remaining = count_waiting(user)
 	if remaining is None:
-		flash(f"Analyzed {saved} events. Could not reach Elasticsearch to check how many are still waiting.")
+		flash(f"Analyzed {saved} events, {saved_alerts} alerts. Could not reach Elasticsearch to check how many are still waiting.")
 	else:
-		flash(f"Analyzed {saved} events, {remaining} still waiting.")
+		flash(f"Analyzed {saved} events, {saved_alerts} alerts, {remaining} still waiting.")
 	
 	return redirect(url_for('dashboard.upload'))

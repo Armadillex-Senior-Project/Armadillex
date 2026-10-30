@@ -17,7 +17,6 @@ random_seed = 42					# recommended random number from scikit for the random stat
 # sorts the events into folders, one folder for each (ip, minute), and sets aside the events with no ip
 # EX: groups = {("192.168.10.185", "2020-03-04T18:46"): [("rk_hh...", {event}), ...]}   skipped = ["ab12...", ...]
 def group_events(events):
-
 	# group each event as (ip, minute) so we can see the network activity over a minute timespan for each ip
 	# defaultdict will make a new list for the ip if it doesn't exist
 	groups = defaultdict(list)
@@ -48,7 +47,6 @@ def group_events(events):
 # turns each folder into one row of numbers for the model in key, matrix to label the folders of the matrix
 # EX: keys = [("192.168.10.185", "2020-03-04T18:46")]   matrix = [[6293, 6282, 16, 6170, 2]]
 def build_features(groups):
-
 	keys = []			# the labels, one per folder [("192.168.10.185", "2020-03-04T18:46"), ...]
 	matrix = []			# the numbers, one list per folder [[6293, 6282, 16, 6170, 2], ...]
 
@@ -124,3 +122,4 @@ def build_updates(dataset_id, groups, keys, results, skipped):
 
 	# EX: [("rk_hh...", {"dataset_id": 7, "anomaly": True, "anomaly_score": -0.85}), ("ab12...", {"dataset_id": 7, "anomaly": False, "unparsed": True})]
 	return updates
+
