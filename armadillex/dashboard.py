@@ -4,7 +4,8 @@
 #   /dashboard/upload     upload()    	File picker. POST validates and saves the files, sends each through Logstash into Elasticsearch 
 #									  	(stamped with the user id and dataset 0, meaning not yet analyzed), then deletes the saved copy
 #										It also shows the analyzed and waiting counts in the GET
-#   /dashboard/analyze    analyze()   	A placeholder until Analyze reads from Elasticsearch
+#   /dashboard/analyze    analyze()   	Fetches the events for the user from Elasticsearch, then groups the events and builds a matrix for the IsolationForest model,
+#										then it calls detect on the matrix and updates the users events with the results and displays the amount analyzed
 
 # Every page uses @login_required to ensure the user is logged in
 
@@ -21,10 +22,12 @@ from armadillex.upload import extensions, max_file_size, max_size, join_names, s
 from armadillex.logstash import (
 	LogstashError, forward_file, is_ready
 )
-from armadillex.elasticsearch import count_waiting, count_analyzed, is_up
+from armadillex.elasticsearch import count_waiting, count_analyzed, is_up, fetch_events, next_dataset_id, save_updates
+from armadillex.analysis import group_events, build_features, detect, build_updates
 
 # Blueprint named dashboard
 bp = Blueprint('dashboard', __name__)
+no_connection_es = "Elasticsearch is not running, does not have the correct certificate, password env, home env, or is still starting. Ensure Elasticsearch is running and try again."
 
 # The main dashboard
 @bp.route('/dashboard')
@@ -50,7 +53,7 @@ def upload():
 		if not is_ready():
 			problem = 'Logstash is not running, is using the wrong config, or is still starting, so nothing was processed. Ensure Logstash is running and try again.'
 		elif not is_up():
-			problem = 'Elasticsearch is not running, does not have the correct certificate, password env, home env, or is still starting. Ensure Elasticsearch is running and try again.'
+			problem = no_connection_es
 		
 		if problem:
 			errors.append(problem)
@@ -138,5 +141,37 @@ def upload():
 @bp.route('/dashboard/analyze', methods=('POST',))
 @login_required
 def analyze():
-	flash('Analysis is not available yet.')
+	user = g.user['id']
+
+	events = fetch_events(user)
+	if events is None:
+		flash(no_connection_es)
+		return redirect(url_for('dashboard.upload'))
+
+	if not events:
+		flash("There is nothing waiting to be analyzed")
+		return redirect(url_for('dashboard.upload'))
+
+	groups, skipped = group_events(events)
+	keys, matrix = build_features(groups)
+	results = detect(matrix)
+
+	dataset_id = next_dataset_id()
+	if dataset_id is None:
+		flash(no_connection_es)
+		return redirect(url_for('dashboard.upload'))
+
+	updates = build_updates(dataset_id, groups, keys, results, skipped)
+	saved = save_updates(updates)
+
+	if saved is None:
+		flash("The analysis was not completed entirely. Some events may have been analyzed, or Elasticsearch is not running.")
+		return redirect(url_for('dashboard.upload'))
+
+	remaining = count_waiting(user)
+	if remaining is None:
+		flash(f"Analyzed {saved} events. Could not reach Elasticsearch to check how many are still waiting.")
+	else:
+		flash(f"Analyzed {saved} events, {remaining} still waiting.")
+	
 	return redirect(url_for('dashboard.upload'))

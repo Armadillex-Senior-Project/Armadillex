@@ -101,7 +101,7 @@ def detect(matrix):
 	# go through each flag (-1 or 1) and anomaly score (ex: -0.35) and append it to the results
 	# if it is -1, then it is True that it is an anomaly, and it sends True
 	for flag, anomaly_score in zip(flags, anomaly_scores):
-		results.append((flag == -1, float(anomaly_score)))
+		results.append((bool(flag == -1), float(anomaly_score)))
 
 	return results
 

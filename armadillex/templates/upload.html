@@ -75,8 +75,16 @@
       <dd id="analyzed-count">{% if analyzed is none %}Unavailable{% else %}{{ analyzed }} event{{ '' if analyzed == 1 else 's' }}{% endif %}</dd>
     </div>
   </dl>
-  <button type="button" class="btn btn-primary" disabled>Analyze</button>
-  <p class="hint">Analysis is not available yet.</p>
-</div>
+  <form id="analyze-form" method="post" class="analyze-form" action="{{ url_for('dashboard.analyze') }}">
+  <button type="submit" class="btn btn-primary">Analyze</button>
+  </form>
+
+  <div id="analyze-progress" class="analyze-progress" hidden>
+    <div class="progress-track">
+      <div class="progress-bar working"></div>
+    </div>
+    <div class="progress-info">Analyzing your logs. This can take up to a minute.</div>
+    </div>
+  </div>
 <script src="{{ url_for('static', filename='js/upload.js') }}"></script>
 {% endblock %}
