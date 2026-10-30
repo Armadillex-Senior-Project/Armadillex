@@ -120,3 +120,29 @@ def fetch_events(user_id):
 		return events
 	except requests.RequestException:
 		return None
+
+def next_dataset_id():
+	if not password or not ca_cert:
+		return None
+
+	query = {
+		"size": 0,
+		"aggs": {
+			"max_dataset_id" : { "max": { "field": "dataset_id" } }
+		}
+	}
+
+	try:
+		# https://localhost:9200/<index name>/_search
+		response = requests.post(elasticsearch_url + "/" + index + "/_search", json=query, auth=("elastic", password), verify=ca_cert, timeout=fetch_timeout)
+		if not response.ok:
+			return None
+
+		highest_dataset_id = response.json()["aggregations"]["max_dataset_id"]["value"]
+
+		if highest_dataset_id is None:
+			return 1
+		else:
+			return (int(highest_dataset_id) + 1)
+	except requests.RequestException:
+		return None
