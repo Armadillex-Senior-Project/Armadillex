@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $projectRoot = $PSScriptRoot
 $defaultEsHome = Join-Path $HOME 'Downloads\elasticsearch-9.5.5-windows-x86_64\elasticsearch-9.5.5'
-$defaultLsHome = Join-Path $HOME 'logstash-9.5.4'
+$defaultLsHome = Join-Path $HOME 'logstash-9.5.5'
 $defaultKibanaHome = Join-Path $HOME 'Downloads\kibana-9.5.5-windows-x86_64\kibana-9.5.5'
 
 function Get-InstallPath {

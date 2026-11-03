@@ -1,3 +1,12 @@
+# Test suite for user authentication in the Armadillex application.
+# This test suite covers:
+# - User registration
+# - Password hashing and storage validation
+# - Duplicate username prevention
+# - Login validation
+# - Session creation and management
+# - User logout
+
 import tempfile
 import unittest
 from pathlib import Path

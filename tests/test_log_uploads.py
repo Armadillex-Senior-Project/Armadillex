@@ -1,3 +1,13 @@
+# Test suite for log upload functionality in the Armadillex application. 
+# This test suite covers:
+# - Log file uploads
+# - File type validation
+# - Event forwarding to Logstash
+# - User metadata attachment to uploaded events
+# - Upload cleanup and file removal
+# - Logstash availability checks
+# - Access control and authentication for uploads
+
 import tempfile
 import unittest
 from io import BytesIO
