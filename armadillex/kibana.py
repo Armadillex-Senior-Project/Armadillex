@@ -9,4 +9,4 @@ bp = Blueprint('kibana', __name__)
 @bp.route('/kibana')
 @login_required
 def kibana():
-	return redirect("http://localhost:5601/app/dashboards")
+	return redirect("http://localhost:5601/app/r/s/a47BS")
