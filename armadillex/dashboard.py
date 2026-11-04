@@ -176,7 +176,7 @@ def analyze():
 		results = apply_rules(keys, matrix, groups, results)
 
 		# write the dataset ID and flags back onto the events in ELasticsearch
-		updates = build_updates(dataset_id, groups, keys, results, skipped)
+		updates = build_updates(dataset_id, groups, keys, matrix, results, skipped)
 		saved = save_updates(updates)
 
 		if saved is None:

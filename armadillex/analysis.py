@@ -1,6 +1,7 @@
 from collections import defaultdict
 from sklearn.ensemble import IsolationForest
 from armadillex.elasticsearch import max_events
+from armadillex.alerts import categorize
 
 # Data shapes
 # events:  [(event_id, event_dict), ...]                      from fetch_events
@@ -105,17 +106,21 @@ def detect(matrix):
 	return results
 
 # creates a list of each event with its id and the updated fields to add
-def build_updates(dataset_id, groups, keys, results, skipped):
+def build_updates(dataset_id, groups, keys, matrix, results, skipped):
 	updates = []
 
 	# go through each folder, where the folder is the keys containing the ip and minute
 	for i, key in enumerate(keys):
 		# get the anomaly flag and anomaly score
 		is_anomaly, anomaly_score = results[i]
+		categories = categorize(matrix[i], groups[key])
 
 		# in the folder for each group, go through each event and using the id, add these flags to the updates list
 		for event_id, event in groups[key]:
-			updates.append((event_id, {"dataset_id": dataset_id, "anomaly": is_anomaly, "anomaly_score": anomaly_score}))
+			fields = {"dataset_id": dataset_id, "anomaly": is_anomaly, "anomaly_score": anomaly_score}
+			if is_anomaly:
+				fields["category"] = categories
+			updates.append((event_id, fields))
 
 	# for events that were skipped in analyzation, mark them as unparsed and not an anomaly
 	for event_id in skipped:
