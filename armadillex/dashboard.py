@@ -4,7 +4,9 @@
 #   /dashboard/upload     upload()    	File picker. POST validates and saves the files, sends each through Logstash into Elasticsearch 
 #									  	(stamped with the user id and dataset 0, meaning not yet analyzed), then deletes the saved copy
 #										It also shows the analyzed and waiting counts in the GET
-#   /dashboard/analyze    analyze()   	A placeholder until Analyze reads from Elasticsearch
+#   /dashboard/analyze    analyze()   	Fetches the events for the user from Elasticsearch, then groups the events and builds a matrix for the IsolationForest model,
+#										then it calls detect on the matrix and repeats until nothing is waiting, flags minutes that match the alerts rules, and saves the 
+#										alerts once at the end
 
 # Every page uses @login_required to ensure the user is logged in
 
@@ -21,10 +23,13 @@ from armadillex.upload import extensions, max_file_size, max_size, join_names, s
 from armadillex.logstash import (
 	LogstashError, forward_file, is_ready
 )
-from armadillex.elasticsearch import count_waiting, count_analyzed, is_up
+from armadillex.elasticsearch import count_waiting, count_analyzed, is_up, fetch_events, next_dataset_id, save_updates, save_alerts
+from armadillex.analysis import group_events, build_features, detect, build_updates, hold_back_last_minute
+from armadillex.alerts import build_alerts, find_alerts, apply_rules
 
 # Blueprint named dashboard
 bp = Blueprint('dashboard', __name__)
+no_connection_es = "Elasticsearch is not running, does not have the correct certificate, password env, home env, or is still starting. Ensure Elasticsearch is running and try again."
 
 # The main dashboard
 @bp.route('/dashboard')
@@ -50,7 +55,7 @@ def upload():
 		if not is_ready():
 			problem = 'Logstash is not running, is using the wrong config, or is still starting, so nothing was processed. Ensure Logstash is running and try again.'
 		elif not is_up():
-			problem = 'Elasticsearch is not running, does not have the correct certificate, password env, home env, or is still starting. Ensure Elasticsearch is running and try again.'
+			problem = no_connection_es
 		
 		if problem:
 			errors.append(problem)
@@ -134,9 +139,70 @@ def upload():
 		analyzed=analyzed,
 	)
 
-# Placeholder for analyze
+
 @bp.route('/dashboard/analyze', methods=('POST',))
 @login_required
 def analyze():
-	flash('Analysis is not available yet.')
+	user = g.user['id']
+
+	dataset_id = next_dataset_id()
+	if dataset_id is None:
+		flash(no_connection_es)
+		return redirect(url_for('dashboard.upload'))
+
+	total_events = 0
+	total_alerts = 0
+	all_alerts_found = []
+
+	while True:
+		# get the oldest waiting events
+		events = fetch_events(user)
+		if events is None:
+			flash(no_connection_es)
+			return redirect(url_for('dashboard.upload'))
+
+		if not events:
+			break
+
+		# calls and gets back a list of events that are not the last minute in the group of events
+		events = hold_back_last_minute(events)
+
+		# sort the events into IP, minute groups, turn each into a row of numbers for the mode, and run IsolationForest
+		groups, skipped = group_events(events)
+		keys, matrix = build_features(groups)
+		results = detect(matrix)
+
+		#update the results from the model to flag attack minutes the model did not catch
+		results = apply_rules(keys, matrix, groups, results)
+
+		# write the dataset ID and flags back onto the events in ELasticsearch
+		updates = build_updates(dataset_id, groups, keys, matrix, results, skipped)
+		saved = save_updates(updates)
+
+		if saved is None:
+			flash("The analysis was not completed entirely. Some events may have been analyzed, or Elasticsearch is not running.")
+			return redirect(url_for('dashboard.upload'))
+
+		# add the count from this round of analysis
+		# finds the flagged minutes that match a category and adds them to a bucket for later
+		total_events += saved
+		all_alerts_found += find_alerts(keys, matrix, results, groups)
+
+	if total_events == 0:
+		flash("There were no events waiting for analysis.")
+		return redirect(url_for('dashboard.upload'))
+
+	# take the bucket of alerts and merge it into one, within 10 minute intervals
+	alerts = build_alerts(user, dataset_id, all_alerts_found)
+	total_alerts = save_alerts(alerts)
+	if total_alerts is None:
+		flash("Events were analyzed, but the alerts could not be saved.")
+		return redirect(url_for('dashboard.upload'))
+	
+	remaining = count_waiting(user)
+	if remaining is None:
+		flash(f"Analyzed {total_events} events, {total_alerts} alerts. Could not reach Elasticsearch to check how many are still waiting.")
+	else:
+		flash(f"Analyzed {total_events} events, {total_alerts} alerts, {remaining} still waiting.")
+	
 	return redirect(url_for('dashboard.upload'))

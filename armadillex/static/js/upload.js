@@ -19,6 +19,8 @@ const percent = document.getElementById("progress-percent");
 const timeText = document.getElementById("progress-time");
 const message = document.getElementById("upload-message");
 const rejected = document.getElementById("upload-rejected");
+const analyzeForm = document.getElementById("analyze-form");
+const analyzeProgress = document.getElementById("analyze-progress");
 
 // the max upload size, written into the page by the server (data-max-bytes="..." on the form)
 const maxBytes = Number(form.dataset.maxBytes);
@@ -225,4 +227,13 @@ form.addEventListener("submit", (event) => {
   const body = new FormData();
   for (const file of files) body.append("logfile", file);
   xhr.send(body);
+});
+
+// Analyze: when the form is submitted, grey out the button so it can't be clicked twice,
+// and show the sliding bar
+analyzeForm.addEventListener("submit", () => {
+  const analyzeButton = analyzeForm.querySelector("button");
+  analyzeButton.disabled= true;
+  analyzeButton.setAttribute("aria-busy", "true");
+  analyzeProgress.hidden = false;
 });
