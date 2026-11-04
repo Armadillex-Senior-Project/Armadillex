@@ -12,6 +12,7 @@
       {% if g.user %}
       <li><span>{{ g.user['username'] }}</span></li>
       <li><a href="{{ url_for('dashboard.home') }}">Dashboard</a></li>
+      <li><a href="{{ url_for('kibana.kibana') }}">Kibana Dashboard</a></li>
       <li><a href="{{ url_for('about.about') }}">About</a></li>
       <li><a href="{{ url_for('auth.logout') }}">Log Out</a></li>
       {% else %}
