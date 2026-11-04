@@ -4,7 +4,7 @@
 {% endblock %}
 {% block content %}
 <!-- the accepted types and max size come from extensions and max_file_size in upload.py -->
-<p>Upload web server logs or Windows Event Viewer exports.</p>
+<p>Upload web server logs here.</p>
 <p>
   Accepted file types:
   {% for ext in extensions %}.{{ ext }}{{ ', ' if not loop.last }}{% endfor %}.

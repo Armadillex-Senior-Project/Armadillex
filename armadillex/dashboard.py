@@ -144,42 +144,53 @@ def upload():
 def analyze():
 	user = g.user['id']
 
-	events = fetch_events(user)
-	if events is None:
-		flash(no_connection_es)
-		return redirect(url_for('dashboard.upload'))
-
-	if not events:
-		flash("There is nothing waiting to be analyzed")
-		return redirect(url_for('dashboard.upload'))
-
-	groups, skipped = group_events(events)
-	keys, matrix = build_features(groups)
-	results = detect(matrix)
-
 	dataset_id = next_dataset_id()
 	if dataset_id is None:
 		flash(no_connection_es)
 		return redirect(url_for('dashboard.upload'))
 
-	updates = build_updates(dataset_id, groups, keys, results, skipped)
-	saved = save_updates(updates)
+	total_events = 0
+	total_alerts = 0
 
-	if saved is None:
-		flash("The analysis was not completed entirely. Some events may have been analyzed, or Elasticsearch is not running.")
+	while True:
+		events = fetch_events(user)
+		if events is None:
+			flash(no_connection_es)
+			return redirect(url_for('dashboard.upload'))
+
+		if not events:
+			break
+
+		groups, skipped = group_events(events)
+		keys, matrix = build_features(groups)
+		results = detect(matrix)
+
+		updates = build_updates(dataset_id, groups, keys, results, skipped)
+		saved = save_updates(updates)
+
+		if saved is None:
+			flash("The analysis was not completed entirely. Some events may have been analyzed, or Elasticsearch is not running.")
+			return redirect(url_for('dashboard.upload'))
+
+		total_events += saved
+
+		alerts = build_alerts(user, dataset_id, keys, matrix, results, groups)
+		saved_alerts = save_alerts(alerts)
+
+		if saved_alerts is None:
+			flash("Events were analyzed, but the alerts could not be saved.")
+			return redirect(url_for('dashboard.upload'))
+		
+		total_alerts += saved_alerts
+
+	if total_events == 0:
+		flash("There were no events waiting for analysis.")
 		return redirect(url_for('dashboard.upload'))
-
-	alerts = build_alerts(user, dataset_id, keys, matrix, results, groups)
-	saved_alerts = save_alerts(alerts)
-
-	if saved_alerts is None:
-		flash("Events were analyzed, but the alerts could not be saved.")
-		return redirect(url_for('dashboard.upload'))
-
+	
 	remaining = count_waiting(user)
 	if remaining is None:
-		flash(f"Analyzed {saved} events, {saved_alerts} alerts. Could not reach Elasticsearch to check how many are still waiting.")
+		flash(f"Analyzed {total_events} events, {total_alerts} alerts. Could not reach Elasticsearch to check how many are still waiting.")
 	else:
-		flash(f"Analyzed {saved} events, {saved_alerts} alerts, {remaining} still waiting.")
+		flash(f"Analyzed {total_events} events, {total_alerts} alerts, {remaining} still waiting.")
 	
 	return redirect(url_for('dashboard.upload'))
