@@ -118,7 +118,7 @@ def build_updates(dataset_id, groups, keys, matrix, results, skipped):
 		# in the folder for each group, go through each event and using the id, add these flags to the updates list
 		for event_id, event in groups[key]:
 			fields = {"dataset_id": dataset_id, "anomaly": is_anomaly, "anomaly_score": anomaly_score}
-			if is_anomaly:
+			if categories:
 				fields["category"] = categories
 			updates.append((event_id, fields))
 
