@@ -166,9 +166,9 @@ def merge_alerts(found):
 
 	return merged
 
+
 # return the merged alerts with the user id and dataset id
-def build_alerts(user_id, dataset_id, keys, matrix, results, groups):
-	found = find_alerts(keys, matrix, results, groups)
+def build_alerts(user_id, dataset_id, found):
 	alerts = merge_alerts(found)
 
 	for alert in alerts:
@@ -176,3 +176,17 @@ def build_alerts(user_id, dataset_id, keys, matrix, results, groups):
 		alert["dataset_id"] = dataset_id
 
 	return alerts
+
+# Returns a list of minutes that got their anomaly flag changed to true based on them meeting the categorize requirements
+# EX: results [(False, -0.52)] becomes [(True, -0.52)] for a minute with a ?cmd= request
+def apply_rules(keys, matrix, groups, results):
+	updated = []
+	for key, row, result in zip(keys, matrix, results):
+		is_anomaly, anomaly_score = result
+
+		if categorize(row, groups[key]):
+			is_anomaly = True
+
+		updated.append((is_anomaly, anomaly_score))
+
+	return updated

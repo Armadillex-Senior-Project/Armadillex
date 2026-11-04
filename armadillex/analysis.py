@@ -1,5 +1,6 @@
 from collections import defaultdict
 from sklearn.ensemble import IsolationForest
+from armadillex.elasticsearch import max_events
 
 # Data shapes
 # events:  [(event_id, event_dict), ...]                      from fetch_events
@@ -9,7 +10,7 @@ from sklearn.ensemble import IsolationForest
 # matrix:  [[requests, errors, posts, paths, agents], ...]    one row per folder
 
 
-contamination = 0.01				# expected rate of anomalies for the scikit model
+contamination = 0.008				# expected rate of anomalies for the scikit model
 random_seed = 42					# recommended random number from scikit for the random state
 
 
@@ -122,4 +123,24 @@ def build_updates(dataset_id, groups, keys, results, skipped):
 
 	# EX: [("rk_hh...", {"dataset_id": 7, "anomaly": True, "anomaly_score": -0.85}), ("ab12...", {"dataset_id": 7, "anomaly": False, "unparsed": True})]
 	return updates
+
+# Returns a list of events that are not the last minute in a batch of 10,000 events so a minute is not split between batches
+def hold_back_last_minute(events):
+	# if the batch is less than 10,000, the limit, then return the events for analysis
+	if len(events) < max_events:
+		return events
+
+	# go to the last event, get the dictionary in index 1, get the timestamp from it and slice it
+	# EX: "2020-03-04T18:46:30.000Z"[:16] gives "2020-03-04T18:46"
+	last_minute = events[-1][1]["@timestamp"][:16]
+
+	keep = []
+	for event_id, event in events:
+		if event["@timestamp"][:16] != last_minute:
+			keep.append((event_id, event))
+
+	if not keep:
+		return events
+
+	return keep
 
