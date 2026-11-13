@@ -101,6 +101,14 @@
     - Verify Kibana starts successfully and log in if prompted.
         - username: ```elastic```
         - password: ```<your_ES_pass>```
+- Import the Kibana dashboards
+    - The dashboards are saved in ```kibana\armadillex-dashboards.ndjson```
+    - Make sure Elasticsearch and Kibana are running, then open Kibana at ```http://localhost:5601```
+    - Open the menu and go to ```Stack Management -> Saved Objects```
+    - Click ```Import``` and choose the dashboard file
+    - Keep the default options and click ```Import```
+    - You should now see the General and Analyst Views under ```Dashboards```
+        - Note: They will have no data if it is the first time on startup, an empty state is expected
 
 ## Running the App
 ### 1. Start Elasticsearch
