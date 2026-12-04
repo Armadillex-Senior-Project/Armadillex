@@ -1,4 +1,10 @@
 # Armadillex
+Armadillex is a cybersecurity threat detection dashboard. It ingests uploaded server logs, uses machine learning (an Isolation Forest model) to detect anomalous activity, and displays alerts and trends in Kibana dashboards. Built as a senior project using Python, Flask, Elasticsearch, Logstash, Kibana, scikit-learn, and SQLite.
+
+<img width="100%" alt="Armadillex analyst dashboard showing anomaly alerts" src="https://github.com/user-attachments/assets/94ec0616-ff90-48c2-bea1-f8cda576f5b4" />
+
+*Analyst view: detected anomalies and alerts by severity.*
+
 ## Download Requirements
 - Git — [git-scm.com](https://git-scm.com/)
 - Python 3.14+ — [python.org](https://www.python.org/)
